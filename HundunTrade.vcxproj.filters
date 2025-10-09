@@ -1,0 +1,140 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="资源文件">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="src\backtest">
+      <UniqueIdentifier>{11203910-c515-4071-a934-9a4820af94e5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\market">
+      <UniqueIdentifier>{ac340a4e-0ded-4590-8ade-6d81966bd13f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\order">
+      <UniqueIdentifier>{cb220f59-6285-43a7-96cf-0f4a802cf555}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\risk">
+      <UniqueIdentifier>{ddb9a7ce-03ef-415d-b969-ac01e779d39e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\strategy">
+      <UniqueIdentifier>{ea2014e5-9cff-4ce3-805e-06200bde6576}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\trade">
+      <UniqueIdentifier>{2816f94c-ef25-45d7-993b-b689b5e383a5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\ctpbase">
+      <UniqueIdentifier>{ccc4d323-2de2-450a-8bd1-4d01f751d446}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\config">
+      <UniqueIdentifier>{8688d487-60d8-443e-873c-19c7c0d90f72}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="include\ctp">
+      <UniqueIdentifier>{05e8facf-4023-45c0-b344-3094c196ea7d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\backtest">
+      <UniqueIdentifier>{267d2f9e-5d31-464d-b0e2-a55bb934b81b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\market">
+      <UniqueIdentifier>{9555d69e-90d8-45f9-9337-8f95be42f593}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\order">
+      <UniqueIdentifier>{3a53f9e6-87a5-4df8-bc5d-dd9eaaaf63dd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\risk">
+      <UniqueIdentifier>{488042bc-904a-4794-ad8d-630e481f4559}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\strategy">
+      <UniqueIdentifier>{be643319-a4a9-47ae-9cbb-2b6e92b48ae5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\trade">
+      <UniqueIdentifier>{0379d3a3-6a3c-422a-b684-2dfdae3cfc75}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\ctpbase">
+      <UniqueIdentifier>{1334f53e-7757-40f8-8545-8f0bba19f6ed}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include\config">
+      <UniqueIdentifier>{94c289eb-c1a2-45c0-984e-2a1b79093e73}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="src\backtest\BacktestEngine.cpp">
+      <Filter>src\backtest</Filter>
+    </ClCompile>
+    <ClCompile Include="src\market\MarketData.cpp">
+      <Filter>src\market</Filter>
+    </ClCompile>
+    <ClCompile Include="src\trade\TradeEngine.cpp">
+      <Filter>src\trade</Filter>
+    </ClCompile>
+    <ClCompile Include="src\strategy\Strategy.cpp">
+      <Filter>src\strategy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\risk\RiskManager.cpp">
+      <Filter>src\risk</Filter>
+    </ClCompile>
+    <ClCompile Include="src\order\OrderManager.cpp">
+      <Filter>src\order</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ctpbase\CtpMdApiWrapper.cpp">
+      <Filter>src\ctpbase</Filter>
+    </ClCompile>
+    <ClCompile Include="src\config\Config.cpp">
+      <Filter>src\config</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\ctp\ThostFtdcMdApi.h">
+      <Filter>include\ctp</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ctp\ThostFtdcTraderApi.h">
+      <Filter>include\ctp</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ctp\ThostFtdcUserApiDataType.h">
+      <Filter>include\ctp</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ctp\ThostFtdcUserApiStruct.h">
+      <Filter>include\ctp</Filter>
+    </ClInclude>
+    <ClInclude Include="include\backtest\BacktestEngine.h">
+      <Filter>include\backtest</Filter>
+    </ClInclude>
+    <ClInclude Include="include\market\MarketData.h">
+      <Filter>include\market</Filter>
+    </ClInclude>
+    <ClInclude Include="include\order\OrderManager.h">
+      <Filter>include\order</Filter>
+    </ClInclude>
+    <ClInclude Include="include\risk\RiskManager.h">
+      <Filter>include\risk</Filter>
+    </ClInclude>
+    <ClInclude Include="include\strategy\Strategy.h">
+      <Filter>include\strategy</Filter>
+    </ClInclude>
+    <ClInclude Include="include\trade\TradeEngine.h">
+      <Filter>include\trade</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ctpbase\CtpMdApiWrapper.h">
+      <Filter>include\ctpbase</Filter>
+    </ClInclude>
+    <ClInclude Include="include\config\Config.h">
+      <Filter>include\config</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="include\ctp\v6.7.1_202307_traderapi升级说明.txt">
+      <Filter>include\ctp</Filter>
+    </Text>
+  </ItemGroup>
+</Project>
