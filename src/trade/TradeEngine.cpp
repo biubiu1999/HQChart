@@ -7,5 +7,5 @@ TradeEngine::TradeEngine(std::shared_ptr<MarketData> md, std::shared_ptr<OrderMa
 
 void TradeEngine::start()
 {
-    // Æô¶¯½»Ò×Ö÷Á÷³Ì
+    // å¯åŠ¨äº¤æ˜“ä¸»æµç¨‹
 }

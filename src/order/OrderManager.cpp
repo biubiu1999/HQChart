@@ -1,3 +1,3 @@
 #include "OrderManager.h"
 
-// 可扩展为CTP交易API实现
+// 鍙墿灞曚负CTP浜ゆ槗API瀹炵幇

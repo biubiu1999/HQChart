@@ -2,5 +2,5 @@
 
 void BacktestEngine::runBacktest(Strategy& strategy) 
 {
-    // »Ø²âÂß¼­
+    // ï¿½Ø²ï¿½ï¿½ß¼ï¿½
 }

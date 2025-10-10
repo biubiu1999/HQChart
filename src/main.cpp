@@ -26,7 +26,7 @@ int main()
     mdApi.Login(cfg->GetBrokerID(), cfg->GetUserID(), cfg->GetPassword(), addr);
     mdApi.Subscribe({"AU2512", "SC2511"});
 
-    // ÊµÀý»¯¸÷Ä£¿é£¨´Ë´¦ÎªÎ±´úÂë£¬Ðè²¹³ä¾ßÌåÊµÏÖ£©
+    // Êµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½é£¨ï¿½Ë´ï¿½ÎªÎ±ï¿½ï¿½ï¿½ë£¬ï¿½è²¹ï¿½ï¿½ï¿½ï¿½ï¿½Êµï¿½Ö£ï¿½
     std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>();
     std::shared_ptr<OrderManager> orderManager = std::make_shared<OrderManager>();
     std::shared_ptr<RiskManager> riskManager = std::make_shared<RiskManager>();
@@ -38,8 +38,11 @@ int main()
     BacktestEngine backtest;
     backtest.runBacktest(*strategy);
 
-    std::cout << "½»Ò×ÏµÍ³Æô¶¯Íê³É" << std::endl;
-    // Ö÷Ñ­»·...
+    std::cout << "ï¿½ï¿½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" << std::endl;
+    // ï¿½ï¿½Ñ­ï¿½ï¿½...root = true
+
+[*]
+charset = utf-8
     while (true) { /* ... */ }
     return 0;
 }
