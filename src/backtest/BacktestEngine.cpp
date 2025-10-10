@@ -2,5 +2,5 @@
 
 void BacktestEngine::runBacktest(Strategy& strategy) 
 {
-    // �ز��߼�
+    // 回测逻辑
 }

@@ -5,7 +5,7 @@ struct Order {
     std::string instrument;
     double price;
     int volume;
-    char direction; // 'B'��, 'S'��
+    char direction; // 'B'买, 'S'卖
 };
 
 class OrderManager {

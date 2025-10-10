@@ -26,7 +26,7 @@ int main()
     mdApi.Login(cfg->GetBrokerID(), cfg->GetUserID(), cfg->GetPassword(), addr);
     mdApi.Subscribe({"AU2512", "SC2511"});
 
-    // ʵ������ģ�飨�˴�Ϊα���룬�貹�����ʵ�֣�
+    // 实例化各模块（此处为伪代码，需补充具体实现）
     std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>();
     std::shared_ptr<OrderManager> orderManager = std::make_shared<OrderManager>();
     std::shared_ptr<RiskManager> riskManager = std::make_shared<RiskManager>();
@@ -38,11 +38,8 @@ int main()
     BacktestEngine backtest;
     backtest.runBacktest(*strategy);
 
-    std::cout << "����ϵͳ�������" << std::endl;
-    // ��ѭ��...root = true
+    std::cout << "交易系统启动完成" << std::endl;
 
-[*]
-charset = utf-8
     while (true) { /* ... */ }
     return 0;
 }

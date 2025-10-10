@@ -18,7 +18,7 @@ public:
     void Subscribe(const std::vector<std::string>& instruments);
     void SetOnTick(OnTickCallback cb);
 
-    // SPI�ص�
+    // SPI???
     void OnRtnDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData) override;
 
 private:
