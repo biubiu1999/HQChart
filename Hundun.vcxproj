@@ -135,9 +135,10 @@ xcopy /Y /R /C .\config\config.ini $(OutDir)</Command>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="CTPMdApi.h" />
     <ClCompile Include="src\backtest\BacktestEngine.cpp" />
     <ClCompile Include="src\config\Config.cpp" />
-    <ClCompile Include="src\ctpbase\CtpMdApiWrapper.cpp" />
+    <ClCompile Include="src\ctpbase\CTPMdApi.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\market\MarketData.cpp" />
     <ClCompile Include="src\order\OrderManager.cpp" />
@@ -148,7 +149,6 @@ xcopy /Y /R /C .\config\config.ini $(OutDir)</Command>
   <ItemGroup>
     <ClInclude Include="include\backtest\BacktestEngine.h" />
     <ClInclude Include="include\config\Config.h" />
-    <ClInclude Include="include\ctpbase\CtpMdApiWrapper.h" />
     <ClInclude Include="include\ctp\ThostFtdcMdApi.h" />
     <ClInclude Include="include\ctp\ThostFtdcTraderApi.h" />
     <ClInclude Include="include\ctp\ThostFtdcUserApiDataType.h" />

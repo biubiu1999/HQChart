@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CtpMdApiWrapper.h"
+#include "CTPMdApi.h"
 #include "MarketData.h"
 #include "OrderManager.h"
 #include "TradeEngine.h"
@@ -14,11 +14,7 @@
 
 int main()
 {
-    CtpMdApiWrapper mdApi("md_flow");
-    mdApi.SetOnTick([](const CThostFtdcDepthMarketDataField* tick)
-    {
-        std::cout << "Tick: " << tick->InstrumentID << " LastPrice: " << tick->LastPrice << std::endl;
-    });
+    CTPMdHandler mdApi("md_flow");
 
     auto cfg = new Config();
     mdApi.Init();

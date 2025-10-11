@@ -87,11 +87,14 @@
     <ClCompile Include="src\order\OrderManager.cpp">
       <Filter>src\order</Filter>
     </ClCompile>
-    <ClCompile Include="src\ctpbase\CtpMdApiWrapper.cpp">
+    <ClCompile Include="src\ctpbase\CTPMdApi.cpp">
       <Filter>src\ctpbase</Filter>
     </ClCompile>
     <ClCompile Include="src\config\Config.cpp">
       <Filter>src\config</Filter>
+    </ClCompile>
+    <ClCompile Include="CTPMdApi.h">
+      <Filter>include\ctpbase</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -124,9 +127,6 @@
     </ClInclude>
     <ClInclude Include="include\trade\TradeEngine.h">
       <Filter>include\trade</Filter>
-    </ClInclude>
-    <ClInclude Include="include\ctpbase\CtpMdApiWrapper.h">
-      <Filter>include\ctpbase</Filter>
     </ClInclude>
     <ClInclude Include="include\config\Config.h">
       <Filter>include\config</Filter>
