@@ -281,3 +281,65 @@ CTPMdApi::~CTPMdApi()
         m_pApi = nullptr;
     }
 }
+
+void CTPMdApi::Init()
+{
+    // 创建并注册行情回调处理器
+    static CTPMdHandler spi; // 保证生命周期
+    if (m_pApi)
+    {
+        m_pApi->RegisterSpi(&spi);
+        m_pApi->Init();
+        spdlog::info("CTPMdApi::Init 完成注册SPI并初始化API");
+    }
+    else
+    {
+        spdlog::error("CTPMdApi::Init m_pApi为空，无法初始化");
+    }
+}
+
+void CTPMdApi::Login(const std::string& brokerId, const std::string& userId, const std::string& ps, const std::string& addr)
+{
+    if (!m_pApi)
+    {
+        spdlog::error("CTPMdApi::Login m_pApi为空，无法登录");
+        return;
+    }
+
+    // 注册前置地址
+    m_pApi->RegisterFront(const_cast<char*>(addr.c_str()));
+
+    // 构造登录请求
+    CThostFtdcReqUserLoginField reqLogin = {};
+    strncpy(reqLogin.BrokerID, brokerId.c_str(), sizeof(reqLogin.BrokerID) - 1);
+    strncpy(reqLogin.UserID, userId.c_str(), sizeof(reqLogin.UserID) - 1);
+    strncpy(reqLogin.Password, ps.c_str(), sizeof(reqLogin.Password) - 1);
+
+    int reqId = 1; // 可自定义递增
+    int ret = m_pApi->ReqUserLogin(&reqLogin, reqId);
+    spdlog::info("CTPMdApi::Login 发起登录请求，BrokerID={}, UserID={}, Addr={}, 返回值={}", brokerId, userId, addr, ret);
+}
+
+void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
+{
+    if (!m_pApi)
+    {
+        spdlog::error("CTPMdApi::Subscribe m_pApi为空，无法订阅行情");
+        return;
+    }
+    if (vecInstrId.empty())
+    {
+        spdlog::warn("CTPMdApi::Subscribe 合约ID列表为空");
+        return;
+    }
+
+    // 构造合约ID数组
+    std::vector<char*> instrIds;
+    for (const auto& id : vecInstrId)
+    {
+        instrIds.push_back(const_cast<char*>(id.c_str()));
+    }
+
+    int ret = m_pApi->SubscribeMarketData(instrIds.data(), static_cast<int>(instrIds.size()));
+    spdlog::info("CTPMdApi::Subscribe 订阅行情，合约数量={}, 返回值={}", instrIds.size(), ret);
+}

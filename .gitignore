@@ -3,3 +3,4 @@ config/
 HundunTrade.vsxproj.user
 x64/
 3rd/spdlog
+build/

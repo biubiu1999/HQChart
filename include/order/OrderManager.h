@@ -10,7 +10,8 @@ struct Order {
 
 class OrderManager {
 public:
-    virtual ~OrderManager() = default;
-    virtual void sendOrder(const Order& order) = 0;
-    virtual void cancelOrder(int orderId) = 0;
+    OrderManager();
+    virtual ~OrderManager();
+    virtual void sendOrder(const Order& order);
+    virtual void cancelOrder(int orderId);
 };

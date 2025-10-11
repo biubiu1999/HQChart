@@ -14,7 +14,7 @@
 
 int main()
 {
-    CTPMdHandler mdApi("md_flow");
+    CTPMdApi mdApi("md_flow");
 
     auto cfg = new Config();
     mdApi.Init();

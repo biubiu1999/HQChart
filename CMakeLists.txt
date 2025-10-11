@@ -1,74 +1,153 @@
 cmake_minimum_required(VERSION 3.21)
 project(Hundun
         VERSION 1.0.0
-        DESCRIPTION "Modern C++20 project (one-click VS2022)"
+        DESCRIPTION "Modern C++20 project with proper header include"
         LANGUAGES CXX)
 
+# 基础配置
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CURRENT_LIST_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 
-# ---------- 可调参数 ----------
-set(EXTRA_SRCS
-    # src/extra/foo.cpp
+# 强制 Install 目录为 build/install
+set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install" CACHE PATH "Install 根目录" FORCE)
+
+# ------------------------------ 1. 扫描源码和头文件 ------------------------------
+# 扫描所有源文件
+file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
+     ${CMAKE_CURRENT_LIST_DIR}/src/*.cpp
 )
 
-set(EXCLUDE_PATTERNS
-    # */test*.cpp
+# 扫描所有头文件（包括 include 和 src 中的头文件）
+file(GLOB_RECURSE ALL_HEADER_FILES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_LIST_DIR}/include/*.h
 )
 
-set(THIRD_INC_DIRS
-    ${CMAKE_CURRENT_SOURCE_DIR}/3rd/spdlog/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/3rd/ctp/include
+# ------------------------------ 2. 创建可执行文件 ------------------------------
+add_executable(${PROJECT_NAME} 
+    ${SRC_FILES} 
+    ${ALL_HEADER_FILES}
 )
 
-set(THIRD_LIB_DIRS
-    ${CMAKE_CURRENT_SOURCE_DIR}/3rd/lib
-)
-
-set(THIRD_LIBS_DEBUG
-    mylibd
-)
-
-set(THIRD_LIBS_RELEASE
-    mylib
-)
-# ------------------------------
-
-file(GLOB_RECURSE AUTO_SRCS CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
-
-foreach(pattern ${EXCLUDE_PATTERNS})
-    file(GLOB_RECURSE TO_EXCL CONFIGURE_DEPENDS ${pattern})
-    list(REMOVE_ITEM AUTO_SRCS ${TO_EXCL})
+# ------------------------------ 3. 配置头文件搜索路径 ------------------------------
+# 提取所有头文件的父目录
+set(INCLUDE_DIRS "")
+foreach(header ${ALL_HEADER_FILES})
+    get_filename_component(dir "${header}" DIRECTORY)
+    list(APPEND INCLUDE_DIRS "${dir}")
 endforeach()
+list(REMOVE_DUPLICATES INCLUDE_DIRS)
 
-list(APPEND AUTO_SRCS ${EXTRA_SRCS})
-list(REMOVE_DUPLICATES AUTO_SRCS)
-
-add_executable(${PROJECT_NAME} ${AUTO_SRCS})
-
+message(STATUS "INCLUDE_DIR ${INCLUDE_DIRS}")
 target_include_directories(${PROJECT_NAME}
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${THIRD_INC_DIRS}
+        ${INCLUDE_DIRS}
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/include
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/include
 )
 
+# ------------------------------ 4. VS 目录结构映射（保持头文件目录层级） ------------------------------
+# 源文件按实际目录结构显示
+source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/src
+             PREFIX "src"
+             FILES ${SRC_FILES}
+)
+
+# include 目录下的头文件按实际目录结构显示
+source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/include
+             PREFIX "include"
+             FILES ${ALL_HEADER_FILES}
+)
+
+
+# ------------------------------ 5. 编译产物路径配置 ------------------------------
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin/Debug"
+)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin/Release"
+)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    PDB_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin/Debug"
+)
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    PDB_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin/Release"
+)
+
+# MSVC 中间文件目录
+if(MSVC)
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        OBJECT_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/intermediate/Debug"
+    )
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        OBJECT_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/intermediate/Release"
+    )
+endif()
+
+# ------------------------------ 6. 第三方库链接 ------------------------------
+# 设置库目录
 target_link_directories(${PROJECT_NAME}
     PRIVATE
-        ${THIRD_LIB_DIRS}
+        $<$<CONFIG:Debug>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Debug>
+        $<$<CONFIG:Release>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Release>
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/lib
 )
 
+# 只指定库文件名，不用绝对路径
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
-        $<$<CONFIG:Debug>:${THIRD_LIBS_DEBUG}>
-        $<$<CONFIG:Release>:${THIRD_LIBS_RELEASE}>
+        $<$<CONFIG:Debug>:spdlogd.lib thostmduserapi_se.lib thosttraderapi_se.lib>
+        $<$<CONFIG:Release>:spdlog.lib thostmduserapi_se.lib thosttraderapi_se.lib>
 )
 
+# ------------------------------ 7. MSVC 编译选项 ------------------------------
 if(MSVC)
     set_property(TARGET ${PROJECT_NAME} PROPERTY
-        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    set_target_properties(${PROJECT_NAME} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY_DEBUG   ${CMAKE_BINARY_DIR}/bin/Debug
-        RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/bin/Release)
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+    )
+
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        /utf-8               # 支持 UTF-8 编码
+        /MP                  # 多线程编译
+        /W4                  # 警告等级
+        $<$<CONFIG:Debug>:/Od>  # Debug 禁用优化
+        $<$<CONFIG:Release>:/O2> # Release 优化
+    )
 endif()
+
+# ------------------------------ 8. Install 配置 ------------------------------
+set(INSTALL_BIN_DIR "bin")
+set(INSTALL_INCLUDE_DIR "include")
+set(INSTALL_LIB_DIR "lib")
+
+install(TARGETS ${PROJECT_NAME}
+    RUNTIME DESTINATION ${INSTALL_BIN_DIR}/$<CONFIG>
+    CONFIGURATIONS Debug Release
+)
+
+install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/include/
+    DESTINATION ${INSTALL_INCLUDE_DIR}
+    FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
+)
+
+install(FILES ${THIRD_LIBS_DEBUG_FILES}
+    DESTINATION ${INSTALL_LIB_DIR}/Debug
+    CONFIGURATIONS Debug
+    OPTIONAL
+)
+
+install(FILES ${THIRD_LIBS_RELEASE_FILES}
+    DESTINATION ${INSTALL_LIB_DIR}/Release
+    CONFIGURATIONS Release
+    OPTIONAL
+)
+
+# ------------------------------ 9. 配置信息 ------------------------------
+message(STATUS "==================================================")
+message(STATUS "【${PROJECT_NAME} 配置完成】")
+message(STATUS "头文件搜索路径:")
+message(STATUS "  - ${CMAKE_CURRENT_LIST_DIR}/include")
+message(STATUS "  - ${CMAKE_CURRENT_LIST_DIR}/src")
+message(STATUS "构建目录: ${CMAKE_BINARY_DIR}")
+message(STATUS "==================================================")

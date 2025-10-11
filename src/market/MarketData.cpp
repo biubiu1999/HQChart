@@ -1,11 +1,15 @@
 #include "MarketData.h"
 
-class MarketData
+MarketData::MarketData()
 {
-public:
-    using TickCallback = std::function<void(const std::string& instrument, double price)>;
+}
 
-    virtual ~MarketData() = default;
-    virtual void subscribe(const std::string& instrument) = 0;
-    virtual void setTickCallback(TickCallback cb) = 0;
-};
+MarketData::~MarketData()
+{
+
+}
+
+void MarketData::subscribe(const std::string& instrument)
+{
+
+}
