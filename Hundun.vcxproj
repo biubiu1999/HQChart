@@ -43,7 +43,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v145</PlatformToolset>
+    <PlatformToolset>v143</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
@@ -105,7 +105,9 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>.\3rd\spdlog\include\;.\include\ctp;.\include\ctpbase;.\include\backtest;.\include\market;.\include\order;.\include\risk;.\include\strategy;.\include\trade;.\include\config;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>.\include\ctp;D:\09-git\Hundun\include\ctpbase;.\include\backtest;.\include\market;.\include\order;.\include\risk;.\include\strategy;.\include\trade;.\include\config;.\3rd\spdlog\include\;.\3rd\ctp\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard_C>stdclatest</LanguageStandard_C>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -135,7 +137,6 @@ xcopy /Y /R /C .\config\config.ini $(OutDir)</Command>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="CTPMdApi.h" />
     <ClCompile Include="src\backtest\BacktestEngine.cpp" />
     <ClCompile Include="src\config\Config.cpp" />
     <ClCompile Include="src\ctpbase\CTPMdApi.cpp" />
@@ -149,10 +150,7 @@ xcopy /Y /R /C .\config\config.ini $(OutDir)</Command>
   <ItemGroup>
     <ClInclude Include="include\backtest\BacktestEngine.h" />
     <ClInclude Include="include\config\Config.h" />
-    <ClInclude Include="include\ctp\ThostFtdcMdApi.h" />
-    <ClInclude Include="include\ctp\ThostFtdcTraderApi.h" />
-    <ClInclude Include="include\ctp\ThostFtdcUserApiDataType.h" />
-    <ClInclude Include="include\ctp\ThostFtdcUserApiStruct.h" />
+    <ClInclude Include="include\ctpbase\CTPMdApi.h" />
     <ClInclude Include="include\market\MarketData.h" />
     <ClInclude Include="include\order\OrderManager.h" />
     <ClInclude Include="include\risk\RiskManager.h" />
@@ -160,7 +158,7 @@ xcopy /Y /R /C .\config\config.ini $(OutDir)</Command>
     <ClInclude Include="include\trade\TradeEngine.h" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="include\ctp\v6.7.1_202307_traderapi升级说明.txt" />
+    <None Include="Makefile" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

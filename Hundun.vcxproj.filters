@@ -37,9 +37,6 @@
       <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
     </Filter>
-    <Filter Include="include\ctp">
-      <UniqueIdentifier>{05e8facf-4023-45c0-b344-3094c196ea7d}</UniqueIdentifier>
-    </Filter>
     <Filter Include="include\backtest">
       <UniqueIdentifier>{267d2f9e-5d31-464d-b0e2-a55bb934b81b}</UniqueIdentifier>
     </Filter>
@@ -93,23 +90,8 @@
     <ClCompile Include="src\config\Config.cpp">
       <Filter>src\config</Filter>
     </ClCompile>
-    <ClCompile Include="CTPMdApi.h">
-      <Filter>include\ctpbase</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="include\ctp\ThostFtdcMdApi.h">
-      <Filter>include\ctp</Filter>
-    </ClInclude>
-    <ClInclude Include="include\ctp\ThostFtdcTraderApi.h">
-      <Filter>include\ctp</Filter>
-    </ClInclude>
-    <ClInclude Include="include\ctp\ThostFtdcUserApiDataType.h">
-      <Filter>include\ctp</Filter>
-    </ClInclude>
-    <ClInclude Include="include\ctp\ThostFtdcUserApiStruct.h">
-      <Filter>include\ctp</Filter>
-    </ClInclude>
     <ClInclude Include="include\backtest\BacktestEngine.h">
       <Filter>include\backtest</Filter>
     </ClInclude>
@@ -131,10 +113,11 @@
     <ClInclude Include="include\config\Config.h">
       <Filter>include\config</Filter>
     </ClInclude>
+    <ClInclude Include="include\ctpbase\CTPMdApi.h">
+      <Filter>include\ctpbase</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="include\ctp\v6.7.1_202307_traderapi升级说明.txt">
-      <Filter>include\ctp</Filter>
-    </Text>
+    <None Include="Makefile" />
   </ItemGroup>
 </Project>
