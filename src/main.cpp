@@ -16,7 +16,8 @@ int main()
 {
     CTPMdApi mdApi("md_flow");
 
-    auto cfg = new Config();
+    std::shared_ptr<Config> cfg = std::make_shared<Config>();
+
     mdApi.Init();
     string addr = "tcp://" + cfg->GetActivaIP() + ":" + cfg->GetTrickPort();
     mdApi.Login(cfg->GetBrokerID(), cfg->GetUserID(), cfg->GetPassword(), addr);

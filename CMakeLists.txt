@@ -63,16 +63,9 @@ source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/include
 
 # ------------------------------ 5. 编译产物路径配置 ------------------------------
 set_target_properties(${PROJECT_NAME} PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin/Debug"
-)
-set_target_properties(${PROJECT_NAME} PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin/Release"
-)
-set_target_properties(${PROJECT_NAME} PROPERTIES
-    PDB_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin/Debug"
-)
-set_target_properties(${PROJECT_NAME} PROPERTIES
-    PDB_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin/Release"
+    # 直接使用配置名称作为目录（如 bin/debug、bin/release、bin/relwithdebinfo）
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
+    PDB_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>/pdb"
 )
 
 # MSVC 中间文件目录
@@ -117,33 +110,48 @@ if(MSVC)
 endif()
 
 # ------------------------------ 8. Install 配置 ------------------------------
-set(INSTALL_BIN_DIR "bin")
-set(INSTALL_INCLUDE_DIR "include")
-set(INSTALL_LIB_DIR "lib")
+# 复制依赖的动态库到输出目录
+if(WIN32)
+    # Windows 系统：显式获取所有 DLL 文件
+    file(GLOB CTP_BINS
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/bin/x64/*.dll
+    )
+elseif(UNIX AND NOT APPLE)
+    # Linux 系统：显式获取所有 .so 文件
+    file(GLOB CTP_BINS
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/bin/linux/*.so
+    )
+endif()
 
-install(TARGETS ${PROJECT_NAME}
-    RUNTIME DESTINATION ${INSTALL_BIN_DIR}/$<CONFIG>
-    CONFIGURATIONS Debug Release
+# 构建时自动复制动态库到输出目录（仅当存在文件时执行）
+if(CTP_BINS)  # 检查是否找到文件，避免空列表导致的错误
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CTP_BINS}  # 这里已经是具体的文件路径列表，无通配符
+            $<TARGET_FILE_DIR:${PROJECT_NAME}>
+        COMMENT "复制 CTP 动态库到输出目录"
+    )
+else()
+    message(WARNING "未找到 CTP 动态库文件，请检查路径是否正确")
+endif()
+
+# ------------------------------ 9. 拷贝 config 目录到输出目录 ------------------------------
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_LIST_DIR}/config"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/config"
+    COMMENT "复制 config 目录到输出目录"
 )
 
-install(DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/include/
-    DESTINATION ${INSTALL_INCLUDE_DIR}
-    FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
+# ------------------------------ 10. 设置 VS 启动项目 ------------------------------
+set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${PROJECT_NAME})
+
+# ------------------------------ 11. 调试工作目录设为输出目录 ------------------------------
+set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY
+    "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
 )
 
-install(FILES ${THIRD_LIBS_DEBUG_FILES}
-    DESTINATION ${INSTALL_LIB_DIR}/Debug
-    CONFIGURATIONS Debug
-    OPTIONAL
-)
-
-install(FILES ${THIRD_LIBS_RELEASE_FILES}
-    DESTINATION ${INSTALL_LIB_DIR}/Release
-    CONFIGURATIONS Release
-    OPTIONAL
-)
-
-# ------------------------------ 9. 配置信息 ------------------------------
+# ------------------------------ 12. 配置信息 ------------------------------
 message(STATUS "==================================================")
 message(STATUS "【${PROJECT_NAME} 配置完成】")
 message(STATUS "头文件搜索路径:")

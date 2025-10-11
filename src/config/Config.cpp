@@ -55,7 +55,7 @@ ConfigPrivate::~ConfigPrivate()
 
 void ConfigPrivate::LoadConfig()
 {
-    const char* INIFile = "config.ini";
+    const char* INIFile = "config/config.ini";
     ifstream inifile(INIFile);
     if (!inifile.is_open())
     {
