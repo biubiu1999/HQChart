@@ -1,15 +1,17 @@
 #pragma once
-#include "MarketData.h"
-#include "OrderManager.h"
+
+#include "Config.h"
+
 #include <memory>
 
+class TradeEnginePrivate;
 class TradeEngine
 {
 public:
-    TradeEngine(std::shared_ptr<MarketData> md, std::shared_ptr<OrderManager> om);
+    TradeEngine();
     void start();
-private:
-    std::shared_ptr<MarketData> marketData_;
-    std::shared_ptr<OrderManager> orderManager_;
+    void setConfig(const std::shared_ptr<Config>& cfg);
 
+private:
+    TradeEnginePrivate* d;
 };

@@ -15,6 +15,7 @@ CTPMdHandler::~CTPMdHandler()
 void CTPMdHandler::OnFrontConnected()
 {
     spdlog::info("<OnFrontConnected>\n");
+
     spdlog::info("</OnFrontConnected>\n");
 };
 
