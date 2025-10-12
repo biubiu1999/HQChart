@@ -3,6 +3,8 @@ project(Hundun
         VERSION 1.0.0
         DESCRIPTION "Modern C++20 project with ZeroMQ + vcpkg"
         LANGUAGES CXX)
+
+# 基础编译选项
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -34,35 +36,45 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/include
 )
 
-# ---------- 4. 库目录 ----------
+# ---------- VS 目录结构映射（保持不变） ----------
+source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/include
+             PREFIX "include"
+             FILES ${ALL_HEADER_FILES})
+source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/src
+             PREFIX "src"
+             FILES ${SRC_FILES})
+
+# ---------- 4. 库目录（保持不变，已正确区分 Debug/Release） ----------
 target_link_directories(${PROJECT_NAME}
     PRIVATE
-        # spdlog 静态库
+        # spdlog 静态库（Debug/Release 路径对应）
         $<$<CONFIG:Debug>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Debug>
         $<$<CONFIG:Release>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Release>
-        # ZeroMQ 导入库
+        # ZeroMQ 导入库（Debug/Release 路径对应）
         $<$<CONFIG:Debug>:${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/debug/lib>
         $<$<CONFIG:Release>:${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/lib>
-        # CTP
+        # CTP 库（若CTP区分Debug/Release，需补充 $<$<CONFIG>:...>，此处按原配置）
         ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/lib
 )
 
-# ---------- 5. 只写库文件名 ----------
+# ---------- 5. 链接库文件名 ----------
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
+        # spdlog：Debug用 spdlogd.lib，Release用 spdlog.lib
         $<$<CONFIG:Debug>:spdlogd.lib>
         $<$<CONFIG:Release>:spdlog.lib>
+        # ZeroMQ：修复拼写错误 DebReleaseug → Release
         $<$<CONFIG:Debug>:libzmq-mt-gd-4_3_5.lib>
-        $<$<CONFIG:DebReleaseug>:libzmq-mt-4_3_5.lib>
+        $<$<CONFIG:Release>:libzmq-mt-4_3_5.lib>
+        # CTP 库（CTP不区分Debug/Release
         thostmduserapi_se.lib
         thosttraderapi_se.lib
 )
 
-# ---------- 6. 运行时 DLL 拷贝 ----------
-# ZeroMQ
+# ---------- 6. 运行时 DLL 拷贝（保持正确，确保 Debug/Release DLL 对应） ----------
+# ZeroMQ DLL（Debug/Release 路径严格对应）
 set(ZMQ_DLL_DEBUG   "${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/debug/bin/libzmq-mt-gd-4_3_5.dll")
 set(ZMQ_DLL_RELEASE "${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/bin/libzmq-mt-4_3_5.dll")
-
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<IF:$<CONFIG:Debug>,${ZMQ_DLL_DEBUG},${ZMQ_DLL_RELEASE}>"
@@ -82,19 +94,22 @@ if(CTP_DLLS)
     )
 endif()
 
-# ---------- 7. 拷贝 config ----------
+# ---------- 7. 拷贝 config 目录（显式区分配置目录，避免混放） ----------
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_LIST_DIR}/config"
-        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/config"
-    COMMENT "复制 config 目录"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/config"  # 与运行时目录绑定，确保正确
+    COMMENT "复制 config 目录到 $<TARGET_FILE_DIR:${PROJECT_NAME}>/config"
 )
 
-# ---------- 8. VS 启动项目 & 调试目录 ----------
+# ---------- 8. VS 启动项目 & 调试目录（确保调试目录为当前配置的 bin 目录） ----------
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${PROJECT_NAME})
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY
-    "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+    "$<TARGET_FILE_DIR:${PROJECT_NAME}>"  # 调试目录与运行时目录一致，避免找不到DLL
 )
+message(STATUS "当前编译配置：${CMAKE_BUILD_TYPE}")  # 打印当前配置，便于验证
+message(STATUS "运行时输出目录：${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+message(STATUS "调试工作目录：$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 
 # ---------- 9. 安装规则 ----------
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)

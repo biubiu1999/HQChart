@@ -1,8 +1,12 @@
 #pragma once
 #include "ThostFtdcMdApi.h"
+
+#include "Config.h"
+
 #include <string>
 #include <functional>
 #include <vector>
+#include <memory>
 
 class CTPMdHandler : public CThostFtdcMdSpi
 {
@@ -66,10 +70,11 @@ public:
     virtual ~CTPMdApi();
 
     virtual void Init();
-    virtual void Login(const std::string& brokerId, const std::string& userId, const std::string& ps, const std::string& addr);
+    virtual void SetConfig(const std::shared_ptr<Config>& ptr);
+    virtual void Login();
     virtual void Subscribe(const std::vector<std::string>& vecInstrId);
 
 private:
     CThostFtdcMdApi* m_pApi;
-
+    std::shared_ptr<Config> m_pCfg;
 };

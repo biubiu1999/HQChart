@@ -5,6 +5,7 @@
 #include "OrderManager.h"
 
 #include <spdlog/spdlog.h>
+#include <zmq.hpp>
 #include <string>
 
 using namespace std;
@@ -23,7 +24,7 @@ public:
 };
 
 TradeEnginePrivate::TradeEnginePrivate()
-    : m_api(std::make_shared<CTPMdApi>("./mdflow"))
+    : m_api(std::make_shared<CTPMdApi>("./flow/"))
     , m_cfg(nullptr)
     , m_marketData(nullptr)
     , m_orderManager(nullptr)
@@ -44,12 +45,26 @@ void TradeEngine::start()
 {
     // 启动交易主流程
     d->m_api->Init();
-    string addr = "tcp://" + d->m_cfg->GetActivaIP() + ":" + d->m_cfg->GetTrickPort();
-    d->m_api->Login(d->m_cfg->GetBrokerID(), d->m_cfg->GetUserID(), d->m_cfg->GetPassword(), addr);
-    d->m_api->Subscribe({ "AU2512", "SC2511" });
 }
 
 void TradeEngine::setConfig(const std::shared_ptr<Config>& cfg)
 {
+    d->m_cfg = cfg;
+    d->m_api->SetConfig(cfg);
+}
+
+void TradeEngine::HandleMsg(const string& msg)
+{
+    if (msg == "MdFrontConnected")
+    {
+        spdlog::info("TradeEngine::HandleMsg 收到行情前置连接成功消息，开始登录行情服务器");
+        d->m_api->Login();
+    }
+    else if (msg == "MdLoginSuccess")
+    {
+        spdlog::info("TradeEngine::HandleMsg 收到行情登录成功消息，开始订阅行情");
+        vector<string> instruments = { d->m_cfg->GetInstrumentID() };
+        d->m_api->Subscribe(instruments);
+    }
 
 }

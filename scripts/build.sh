@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+#set -x
 PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BUILD_ROOT="${PROJECT_ROOT}/build"
 
@@ -48,8 +49,6 @@ build_hundun(){
     rm -rf "${BUILD_ROOT}" && mkdir -p "${BUILD_ROOT}"
     cmake -G "Visual Studio 17 2022" -A x64 \
           -DCMAKE_BUILD_TYPE=$type \
-          -DVCPKG_TARGET_TRIPLET=x64-windows \
-          -DCMAKE_TOOLCHAIN_FILE="${PROJECT_ROOT}/3rd/vcpkg/scripts/buildsystems/vcpkg.cmake" \
           -S "${PROJECT_ROOT}" \
           -B "${BUILD_ROOT}"
     cmake --build "${BUILD_ROOT}" --config $type --parallel

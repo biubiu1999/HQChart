@@ -64,7 +64,7 @@ void ConfigPrivate::LoadConfig()
         return;
     }
 
-    spdlog::warn("Open file {} success.", INIFile);
+    spdlog::info("Open file {} success.", INIFile);
     string strtmp, strcfgname, strValue;
     while (getline(inifile, strtmp, '\n'))
     {
@@ -140,9 +140,16 @@ string Config::GetActivaIP() const
 {
     if (!d->m_IPList.empty())
         return d->m_IPList.at(0);
-    
+
     return "";
 }
+
+// 获取IP列表
+vector<string> Config::GetIPList() const
+{
+    return d->m_IPList;
+}
+
 // 获取交易端口
 string Config::GetTradePort() const
 {
@@ -156,42 +163,42 @@ string Config::GetTrickPort() const
 }
 
 
-std::string Config::GetBrokerID() const
+string Config::GetBrokerID() const
 {
     return d->m_BrokerID;
 }
 
-std::string Config::GetUserID() const
+string Config::GetUserID() const
 {
     return d->m_UserID;
 }
 
-std::string Config::GetPassword() const
+string Config::GetPassword() const
 {
     return d->m_Password;
 }
 
-std::string Config::GetInvestorID() const
+string Config::GetInvestorID() const
 {
     return d->m_InvestorID;
 }
 
-std::string Config::GetUserProductInfo() const
+string Config::GetUserProductInfo() const
 {
     return d->m_UserProductInfo;
 }
 
-std::string Config::GetAuthCode() const
+string Config::GetAuthCode() const
 {
     return d->m_AuthCode;
 }
 
-std::string Config::GetAppID() const
+string Config::GetAppID() const
 {
     return d->m_AppID;
 }
 
-std::string Config::GetInstrumentID() const
+string Config::GetInstrumentID() const
 {
     return d->m_InstrumentID;
 }
