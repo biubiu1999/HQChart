@@ -26,7 +26,7 @@ CTPMdHandler::~CTPMdHandler()
 
 void CTPMdHandler::OnFrontConnected()
 {
-    spdlog::info("<OnFrontConnected>");
+    spdlog::debug("<OnFrontConnected>");
 
     if (inited)
     {
@@ -34,48 +34,48 @@ void CTPMdHandler::OnFrontConnected()
         publisher.send(msg, zmq::send_flags::none);
     }
 
-    spdlog::info("</OnFrontConnected>");
+    spdlog::debug("</OnFrontConnected>");
 };
 
 void CTPMdHandler::OnFrontDisconnected(int nReason)
 {
-    spdlog::info("<OnFrontDisconnected>");
-    spdlog::info("\tnReason [{}]", nReason);
-    spdlog::info("</OnFrontDisconnected>");
+    spdlog::debug("<OnFrontDisconnected>");
+    spdlog::debug("\tnReason [{}]", nReason);
+    spdlog::debug("</OnFrontDisconnected>");
 }
 
 void CTPMdHandler::OnHeartBeatWarning(int nTimeLapse)
 {
-    spdlog::info("<OnHeartBeatWarning>");
-    spdlog::info("\tnTimeLapse [{}]", nTimeLapse);
-    spdlog::info("</OnHeartBeatWarning>");
+    spdlog::debug("<OnHeartBeatWarning>");
+    spdlog::debug("\tnTimeLapse [{}]", nTimeLapse);
+    spdlog::debug("</OnHeartBeatWarning>");
 }
 
 void CTPMdHandler::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspUserLogin>");
+    spdlog::debug("<OnRspUserLogin>");
     if (pRspUserLogin)
     {
-        spdlog::info("\tTradingDay [{}]", pRspUserLogin->TradingDay);
-        spdlog::info("\tLoginTime [{}]", pRspUserLogin->LoginTime);
-        spdlog::info("\tBrokerID [{}]", pRspUserLogin->BrokerID);
-        spdlog::info("\tUserID [{}]", pRspUserLogin->UserID);
-        spdlog::info("\tSystemName [{}]", pRspUserLogin->SystemName);
-        spdlog::info("\tMaxOrderRef [{}]", pRspUserLogin->MaxOrderRef);
-        spdlog::info("\tSHFETime [{}]", pRspUserLogin->SHFETime);
-        spdlog::info("\tDCETime [{}]", pRspUserLogin->DCETime);
-        spdlog::info("\tCZCETime [{}]", pRspUserLogin->CZCETime);
-        spdlog::info("\tFFEXTime [{}]", pRspUserLogin->FFEXTime);
-        spdlog::info("\tINETime [{}]", pRspUserLogin->INETime);
-        spdlog::info("\tSysVersion [{}]", pRspUserLogin->SysVersion);
-        spdlog::info("\tGFEXTime [{}]", pRspUserLogin->GFEXTime);
-        spdlog::info("\tFrontID [{}]", pRspUserLogin->FrontID);
-        spdlog::info("\tSessionID [{}]", pRspUserLogin->SessionID);
+        spdlog::debug("\tTradingDay [{}]", pRspUserLogin->TradingDay);
+        spdlog::debug("\tLoginTime [{}]", pRspUserLogin->LoginTime);
+        spdlog::debug("\tBrokerID [{}]", pRspUserLogin->BrokerID);
+        spdlog::debug("\tUserID [{}]", pRspUserLogin->UserID);
+        spdlog::debug("\tSystemName [{}]", pRspUserLogin->SystemName);
+        spdlog::debug("\tMaxOrderRef [{}]", pRspUserLogin->MaxOrderRef);
+        spdlog::debug("\tSHFETime [{}]", pRspUserLogin->SHFETime);
+        spdlog::debug("\tDCETime [{}]", pRspUserLogin->DCETime);
+        spdlog::debug("\tCZCETime [{}]", pRspUserLogin->CZCETime);
+        spdlog::debug("\tFFEXTime [{}]", pRspUserLogin->FFEXTime);
+        spdlog::debug("\tINETime [{}]", pRspUserLogin->INETime);
+        spdlog::debug("\tSysVersion [{}]", pRspUserLogin->SysVersion);
+        spdlog::debug("\tGFEXTime [{}]", pRspUserLogin->GFEXTime);
+        spdlog::debug("\tFrontID [{}]", pRspUserLogin->FrontID);
+        spdlog::debug("\tSessionID [{}]", pRspUserLogin->SessionID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
 
         if (inited)
         {
@@ -83,212 +83,210 @@ void CTPMdHandler::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CT
             publisher.send(msg, zmq::send_flags::none);
         }
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspUserLogin>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspUserLogin>");
 };
 
 void CTPMdHandler::OnRspUserLogout(CThostFtdcUserLogoutField* pUserLogout, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspUserLogout>");
+    spdlog::debug("<OnRspUserLogout>");
     if (pUserLogout)
     {
-        spdlog::info("\tBrokerID [{}]", pUserLogout->BrokerID);
-        spdlog::info("\tUserID [{}]", pUserLogout->UserID);
+        spdlog::debug("\tBrokerID [{}]", pUserLogout->BrokerID);
+        spdlog::debug("\tUserID [{}]", pUserLogout->UserID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspUserLogout>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspUserLogout>");
 };
 
 ///请求查询组播合约响应
 void CTPMdHandler::OnRspQryMulticastInstrument(CThostFtdcMulticastInstrumentField* pMulticastInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspQryMulticastInstrument>");
+    spdlog::debug("<OnRspQryMulticastInstrument>");
     if (pMulticastInstrument)
     {
-        spdlog::info("\tTopicID [{}]", pMulticastInstrument->TopicID);
-        spdlog::info("\tInstrumentNo [{}]", pMulticastInstrument->InstrumentNo);
-        spdlog::info("\tCodePrice [{}]", pMulticastInstrument->CodePrice);
-        spdlog::info("\tVolumeMultiple [{}]", pMulticastInstrument->VolumeMultiple);
-        spdlog::info("\tPriceTick [{}]", pMulticastInstrument->PriceTick);
-        spdlog::info("\tInstrumentID [{}]", pMulticastInstrument->InstrumentID);
+        spdlog::debug("\tTopicID [{}]", pMulticastInstrument->TopicID);
+        spdlog::debug("\tInstrumentNo [{}]", pMulticastInstrument->InstrumentNo);
+        spdlog::debug("\tCodePrice [{}]", pMulticastInstrument->CodePrice);
+        spdlog::debug("\tVolumeMultiple [{}]", pMulticastInstrument->VolumeMultiple);
+        spdlog::debug("\tPriceTick [{}]", pMulticastInstrument->PriceTick);
+        spdlog::debug("\tInstrumentID [{}]", pMulticastInstrument->InstrumentID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID); 
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID); 
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
         
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspQryMulticastInstrument>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspQryMulticastInstrument>");
 }
 
 void CTPMdHandler::OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspError>");
+    spdlog::debug("<OnRspError>");
     if (pRspInfo)
     {
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspError>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspError>");
 };
 
 ///订阅行情应答
 void CTPMdHandler::OnRspSubMarketData(CThostFtdcSpecificInstrumentField* pSpecificInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspSubMarketData>");
+    spdlog::debug("<OnRspSubMarketData>");
     if (pSpecificInstrument)
     {
-        spdlog::info("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
+        spdlog::debug("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
 
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspSubMarketData>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspSubMarketData>");
 }
 
 ///取消订阅行情应答
 void CTPMdHandler::OnRspUnSubMarketData(CThostFtdcSpecificInstrumentField* pSpecificInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspUnSubMarketData>");
+    spdlog::debug("<OnRspUnSubMarketData>");
     if (pSpecificInstrument)
     {
-        spdlog::info("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
+        spdlog::debug("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
 
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspUnSubMarketData>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspUnSubMarketData>");
 }
 
 ///订阅询价应答
 void CTPMdHandler::OnRspSubForQuoteRsp(CThostFtdcSpecificInstrumentField* pSpecificInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspSubForQuoteRsp>");
+    spdlog::debug("<OnRspSubForQuoteRsp>");
     if (pSpecificInstrument)
     {
-        spdlog::info("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
+        spdlog::debug("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
 
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspSubForQuoteRsp>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspSubForQuoteRsp>");
 }
 
 ///取消订阅询价应答
 void CTPMdHandler::OnRspUnSubForQuoteRsp(CThostFtdcSpecificInstrumentField* pSpecificInstrument, CThostFtdcRspInfoField* pRspInfo, int nRequestID, bool bIsLast)
 {
-    spdlog::info("<OnRspUnSubForQuoteRsp>");
+    spdlog::debug("<OnRspUnSubForQuoteRsp>");
     if (pSpecificInstrument)
     {
-        spdlog::info("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
+        spdlog::debug("\tInstrumentID [{}]", pSpecificInstrument->InstrumentID);
     }
     if (pRspInfo)
     {
-        spdlog::info("\tErrorID [{}]", pRspInfo->ErrorID);
-        spdlog::info("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
+        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
+        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
 
     }
-    spdlog::info("\tnRequestID [{}]", nRequestID);
-    spdlog::info("\tbIsLast [{}]", bIsLast);
-    spdlog::info("</OnRspUnSubForQuoteRsp>");
+    spdlog::debug("\tnRequestID [{}]", nRequestID);
+    spdlog::debug("\tbIsLast [{}]", bIsLast);
+    spdlog::debug("</OnRspUnSubForQuoteRsp>");
 }
 
 ///深度行情通知
 void CTPMdHandler::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData)
 {
-    spdlog::info("<OnRtnDepthMarketData>");
     if (pDepthMarketData)
     {
-        spdlog::info("\tTradingDay [{}]", pDepthMarketData->TradingDay);
-        spdlog::info("\tExchangeID [{}]", pDepthMarketData->ExchangeID);
-        spdlog::info("\tLastPrice [{}]", pDepthMarketData->LastPrice);
-        spdlog::info("\tPreSettlementPrice [{}]", pDepthMarketData->PreSettlementPrice);
-        spdlog::info("\tPreClosePrice [{}]", pDepthMarketData->PreClosePrice);
-        spdlog::info("\tPreOpenInterest [{}]", pDepthMarketData->PreOpenInterest);
-        spdlog::info("\tOpenPrice [{}]", pDepthMarketData->OpenPrice);
-        spdlog::info("\tHighestPrice [{}]", pDepthMarketData->HighestPrice);
-        spdlog::info("\tLowestPrice [{}]", pDepthMarketData->LowestPrice);
-        spdlog::info("\tVolume [{}]", pDepthMarketData->Volume);
-        spdlog::info("\tTurnover [{}]", pDepthMarketData->Turnover);
-        spdlog::info("\tOpenInterest [{}]", pDepthMarketData->OpenInterest);
-        spdlog::info("\tClosePrice [{}]", pDepthMarketData->ClosePrice);
-        spdlog::info("\tSettlementPrice [{}]", pDepthMarketData->SettlementPrice);
-        spdlog::info("\tUpperLimitPrice [{}]", pDepthMarketData->UpperLimitPrice);
-        spdlog::info("\tLowerLimitPrice [{}]", pDepthMarketData->LowerLimitPrice);
-        spdlog::info("\tPreDelta [{}]", pDepthMarketData->PreDelta);
-        spdlog::info("\tCurrDelta [{}]", pDepthMarketData->CurrDelta);
-        spdlog::info("\tUpdateTime [{}]", pDepthMarketData->UpdateTime);
-        spdlog::info("\tUpdateMillisec [{}]", pDepthMarketData->UpdateMillisec);
-        spdlog::info("\tBidPrice1 [{}]", pDepthMarketData->BidPrice1);
-        spdlog::info("\tBidVolume1 [{}]", pDepthMarketData->BidVolume1);
-        spdlog::info("\tAskPrice1 [{}]", pDepthMarketData->AskPrice1);
-        spdlog::info("\tAskVolume1 [{}]", pDepthMarketData->AskVolume1);
-        spdlog::info("\tBidPrice2 [{}]", pDepthMarketData->BidPrice2);
-        spdlog::info("\tBidVolume2 [{}]", pDepthMarketData->BidVolume2);
-        spdlog::info("\tAskPrice2 [{}]", pDepthMarketData->AskPrice2);
-        spdlog::info("\tAskVolume2 [{}]", pDepthMarketData->AskVolume2);
-        spdlog::info("\tBidPrice3 [{}]", pDepthMarketData->BidPrice3);
-        spdlog::info("\tBidVolume3 [{}]", pDepthMarketData->BidVolume3);
-        spdlog::info("\tAskPrice3 [{}]", pDepthMarketData->AskPrice3);
-        spdlog::info("\tAskVolume3 [{}]", pDepthMarketData->AskVolume3);
-        spdlog::info("\tBidPrice4 [{}]", pDepthMarketData->BidPrice4);
-        spdlog::info("\tBidVolume4 [{}]", pDepthMarketData->BidVolume4);
-        spdlog::info("\tAskPrice4 [{}]", pDepthMarketData->AskPrice4);
-        spdlog::info("\tAskVolume4 [{}]", pDepthMarketData->AskVolume4);
-        spdlog::info("\tBidPrice5 [{}]", pDepthMarketData->BidPrice5);
-        spdlog::info("\tBidVolume5 [{}]", pDepthMarketData->BidVolume5);
-        spdlog::info("\tAskPrice5 [{}]", pDepthMarketData->AskPrice5);
-        spdlog::info("\tAskVolume5 [{}]", pDepthMarketData->AskVolume5);
-        spdlog::info("\tAveragePrice [{}]", pDepthMarketData->AveragePrice);
-        spdlog::info("\tActionDay [{}]", pDepthMarketData->ActionDay);
-        spdlog::info("\tInstrumentID [{}]", pDepthMarketData->InstrumentID);
-        spdlog::info("\tExchangeInstID [{}]", pDepthMarketData->ExchangeInstID);
-        spdlog::info("\tBandingUpperPrice [{}]", pDepthMarketData->BandingUpperPrice);
-        spdlog::info("\tBandingLowerPrice [{}]", pDepthMarketData->BandingLowerPrice);
+        spdlog::debug("\tTradingDay [{}]", pDepthMarketData->TradingDay);
+        spdlog::debug("\tExchangeID [{}]", pDepthMarketData->ExchangeID);
+        spdlog::debug("\tLastPrice [{}]", pDepthMarketData->LastPrice);
+        spdlog::debug("\tPreSettlementPrice [{}]", pDepthMarketData->PreSettlementPrice);
+        spdlog::debug("\tPreClosePrice [{}]", pDepthMarketData->PreClosePrice);
+        spdlog::debug("\tPreOpenInterest [{}]", pDepthMarketData->PreOpenInterest);
+        spdlog::debug("\tOpenPrice [{}]", pDepthMarketData->OpenPrice);
+        spdlog::debug("\tHighestPrice [{}]", pDepthMarketData->HighestPrice);
+        spdlog::debug("\tLowestPrice [{}]", pDepthMarketData->LowestPrice);
+        spdlog::debug("\tVolume [{}]", pDepthMarketData->Volume);
+        spdlog::debug("\tTurnover [{}]", pDepthMarketData->Turnover);
+        spdlog::debug("\tOpenInterest [{}]", pDepthMarketData->OpenInterest);
+        spdlog::debug("\tClosePrice [{}]", pDepthMarketData->ClosePrice);
+        spdlog::debug("\tSettlementPrice [{}]", pDepthMarketData->SettlementPrice);
+        spdlog::debug("\tUpperLimitPrice [{}]", pDepthMarketData->UpperLimitPrice);
+        spdlog::debug("\tLowerLimitPrice [{}]", pDepthMarketData->LowerLimitPrice);
+        spdlog::debug("\tPreDelta [{}]", pDepthMarketData->PreDelta);
+        spdlog::debug("\tCurrDelta [{}]", pDepthMarketData->CurrDelta);
+        spdlog::debug("\tUpdateTime [{}]", pDepthMarketData->UpdateTime);
+        spdlog::debug("\tUpdateMillisec [{}]", pDepthMarketData->UpdateMillisec);
+        spdlog::debug("\tBidPrice1 [{}]", pDepthMarketData->BidPrice1);
+        spdlog::debug("\tBidVolume1 [{}]", pDepthMarketData->BidVolume1);
+        spdlog::debug("\tAskPrice1 [{}]", pDepthMarketData->AskPrice1);
+        spdlog::debug("\tAskVolume1 [{}]", pDepthMarketData->AskVolume1);
+        spdlog::debug("\tBidPrice2 [{}]", pDepthMarketData->BidPrice2);
+        spdlog::debug("\tBidVolume2 [{}]", pDepthMarketData->BidVolume2);
+        spdlog::debug("\tAskPrice2 [{}]", pDepthMarketData->AskPrice2);
+        spdlog::debug("\tAskVolume2 [{}]", pDepthMarketData->AskVolume2);
+        spdlog::debug("\tBidPrice3 [{}]", pDepthMarketData->BidPrice3);
+        spdlog::debug("\tBidVolume3 [{}]", pDepthMarketData->BidVolume3);
+        spdlog::debug("\tAskPrice3 [{}]", pDepthMarketData->AskPrice3);
+        spdlog::debug("\tAskVolume3 [{}]", pDepthMarketData->AskVolume3);
+        spdlog::debug("\tBidPrice4 [{}]", pDepthMarketData->BidPrice4);
+        spdlog::debug("\tBidVolume4 [{}]", pDepthMarketData->BidVolume4);
+        spdlog::debug("\tAskPrice4 [{}]", pDepthMarketData->AskPrice4);
+        spdlog::debug("\tAskVolume4 [{}]", pDepthMarketData->AskVolume4);
+        spdlog::debug("\tBidPrice5 [{}]", pDepthMarketData->BidPrice5);
+        spdlog::debug("\tBidVolume5 [{}]", pDepthMarketData->BidVolume5);
+        spdlog::debug("\tAskPrice5 [{}]", pDepthMarketData->AskPrice5);
+        spdlog::debug("\tAskVolume5 [{}]", pDepthMarketData->AskVolume5);
+        spdlog::debug("\tAveragePrice [{}]", pDepthMarketData->AveragePrice);
+        spdlog::debug("\tActionDay [{}]", pDepthMarketData->ActionDay);
+        spdlog::debug("\tInstrumentID [{}]", pDepthMarketData->InstrumentID);
+        spdlog::debug("\tExchangeInstID [{}]", pDepthMarketData->ExchangeInstID);
+        spdlog::debug("\tBandingUpperPrice [{}]", pDepthMarketData->BandingUpperPrice);
+        spdlog::debug("\tBandingLowerPrice [{}]", pDepthMarketData->BandingLowerPrice);
     }
-    spdlog::info("</OnRtnDepthMarketData>");
 }
 
 void CTPMdHandler::OnRtnForQuoteRsp(CThostFtdcForQuoteRspField* pForQuoteRsp)
 {
-    spdlog::info("<OnRtnForQuoteRsp>");
+    spdlog::debug("<OnRtnForQuoteRsp>");
     if (pForQuoteRsp)
     {
-        spdlog::info("\tTradingDay [{}]", pForQuoteRsp->TradingDay);
-        spdlog::info("\treserve1 [{}]", pForQuoteRsp->reserve1);
-        spdlog::info("\tForQuoteSysID [{}]", pForQuoteRsp->ForQuoteSysID);
-        spdlog::info("\tForQuoteTime [{}]", pForQuoteRsp->ForQuoteTime);
-        spdlog::info("\tActionDay [{}]", pForQuoteRsp->ActionDay);
-        spdlog::info("\tExchangeID [{}]", pForQuoteRsp->ExchangeID);
-        spdlog::info("\tInstrumentID [{}]", pForQuoteRsp->InstrumentID);
+        spdlog::debug("\tTradingDay [{}]", pForQuoteRsp->TradingDay);
+        spdlog::debug("\treserve1 [{}]", pForQuoteRsp->reserve1);
+        spdlog::debug("\tForQuoteSysID [{}]", pForQuoteRsp->ForQuoteSysID);
+        spdlog::debug("\tForQuoteTime [{}]", pForQuoteRsp->ForQuoteTime);
+        spdlog::debug("\tActionDay [{}]", pForQuoteRsp->ActionDay);
+        spdlog::debug("\tExchangeID [{}]", pForQuoteRsp->ExchangeID);
+        spdlog::debug("\tInstrumentID [{}]", pForQuoteRsp->InstrumentID);
     }
-    spdlog::info("</OnRtnForQuoteRsp>");
+    spdlog::debug("</OnRtnForQuoteRsp>");
 };
 
 
@@ -357,7 +355,7 @@ void CTPMdApi::Login()
 
 void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
 {
-    //spdlog::info("trading date:{}", m_pApi->GetTradingDay());
+    spdlog::debug("trading date:{}", m_pApi->GetTradingDay());
     if (!m_pApi)
     {
         spdlog::error("CTPMdApi::Subscribe m_pApi为空，无法订阅行情");
