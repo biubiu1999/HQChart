@@ -6,4 +6,4 @@
 	url = https://github.com/Microsoft/vcpkg.git
 [submodule "3rd/TDengine"]
 	path = 3rd/TDengine
-	url = https://github.com/taosdata/TDengine.git
+	url = https://gitee.com/taosdata/TDengine.git
