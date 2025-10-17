@@ -7,3 +7,9 @@
 [submodule "3rd/questdb_client"]
 	path = 3rd/questdb_client
 	url = https://github.com/questdb/c-questdb-client.git
+[submodule "3rd/zeroMQ"]
+	path = 3rd/zeroMQ
+	url = https://github.com/zeromq/libzmq.git
+[submodule "3rd/libpqxx"]
+	path = 3rd/libpqxx
+	url = https://github.com/jtv/libpqxx.git
