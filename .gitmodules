@@ -1,15 +1,15 @@
 [submodule "3rd/spdlog"]
 	path = 3rd/spdlog
 	url = https://github.com/biubiu1999/spdlog.git
-[submodule "3rd/3rd/questdb_client"]
-	path = 3rd/3rd/questdb_client
-	url = https://github.com/questdb/c-questdb-client.git
-[submodule "3rd/questdb_client"]
-	path = 3rd/questdb_client
-	url = https://github.com/questdb/c-questdb-client.git
-[submodule "3rd/zeroMQ"]
-	path = 3rd/zeroMQ
+[submodule "3rd/libzmq"]
+	path = 3rd/libzmq
 	url = https://github.com/zeromq/libzmq.git
+[submodule "3rd/cppzmq"]
+	path = 3rd/cppzmq
+	url = https://github.com/zeromq/cppzmq.git
 [submodule "3rd/libpqxx"]
 	path = 3rd/libpqxx
 	url = https://github.com/jtv/libpqxx.git
+[submodule "3rd/3rd/questdb_client"]
+	path = 3rd/3rd/questdb_client
+	url = https://github.com/questdb/c-questdb-client.git

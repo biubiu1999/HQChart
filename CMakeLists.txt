@@ -31,9 +31,11 @@ message(STATUS "INCLUDE_DIR ${INCLUDE_DIRS}")
 target_include_directories(${PROJECT_NAME}
     PRIVATE
         ${INCLUDE_DIRS}
-        ${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/include
         ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/include
-        ${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/include
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/include
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq/include
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/libpqxx/include
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/questdb_client/include
 )
 
 # ---------- VS 目录结构映射（保持不变） ----------
@@ -47,41 +49,32 @@ source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/src
 # ---------- 4. 库目录（保持不变，已正确区分 Debug/Release） ----------
 target_link_directories(${PROJECT_NAME}
     PRIVATE
-        # spdlog 静态库（Debug/Release 路径对应）
-        $<$<CONFIG:Debug>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Debug>
-        $<$<CONFIG:Release>:${CMAKE_CURRENT_LIST_DIR}/3rd/spdlog/build/Release>
-        # ZeroMQ 导入库（Debug/Release 路径对应）
-        $<$<CONFIG:Debug>:${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/debug/lib>
-        $<$<CONFIG:Release>:${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/lib>
-        # CTP 库（若CTP区分Debug/Release，需补充 $<$<CONFIG>:...>，此处按原配置）
         ${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/lib
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/spdlog/lib
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq/lib
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/libpqxx/lib
+        ${CMAKE_CURRENT_LIST_DIR}/3rd/install/questdb_client/lib
 )
 
 # ---------- 5. 链接库文件名 ----------
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
-        # spdlog：Debug用 spdlogd.lib，Release用 spdlog.lib
-        $<$<CONFIG:Debug>:spdlogd.lib>
-        $<$<CONFIG:Release>:spdlog.lib>
-        # ZeroMQ：修复拼写错误 DebReleaseug → Release
-        $<$<CONFIG:Debug>:libzmq-mt-gd-4_3_5.lib>
-        $<$<CONFIG:Release>:libzmq-mt-4_3_5.lib>
         # CTP 库（CTP不区分Debug/Release
         thostmduserapi_se.lib
         thosttraderapi_se.lib
+    
+        # spdlog：Debug用 spdlogd.lib，Release用 spdlog.lib
+        $<$<CONFIG:Debug>:spdlogd.lib>
+        $<$<CONFIG:Release>:spdlog.lib>
+        # libzmq：修复拼写错误 DebReleaseug → Release
+        $<$<CONFIG:Debug>:libzmq-v143-mt-gd-4_3_6.lib>
+        $<$<CONFIG:Release>:libzmq-v143-mt-s-4_3_6.lib>
+
+        pqxx.lib
+        questdb_client.lib
 )
 
 # ---------- 6. 运行时 DLL 拷贝（保持正确，确保 Debug/Release DLL 对应） ----------
-# ZeroMQ DLL（Debug/Release 路径严格对应）
-set(ZMQ_DLL_DEBUG   "${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/debug/bin/libzmq-mt-gd-4_3_5.dll")
-set(ZMQ_DLL_RELEASE "${CMAKE_CURRENT_LIST_DIR}/3rd/vcpkg/installed/x64-windows/bin/libzmq-mt-4_3_5.dll")
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "$<IF:$<CONFIG:Debug>,${ZMQ_DLL_DEBUG},${ZMQ_DLL_RELEASE}>"
-        $<TARGET_FILE_DIR:${PROJECT_NAME}>
-    COMMENT "复制 ZeroMQ 运行时 DLL"
-)
-
 # CTP
 file(GLOB CTP_DLLS CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_LIST_DIR}/3rd/ctp/bin/x64/*.dll")
@@ -93,6 +86,27 @@ if(CTP_DLLS)
         COMMENT "复制 CTP 运行时 DLL"
     )
 endif()
+
+# libzmq DLL（Debug/Release 路径严格对应）
+set(ZMQ_DLL_DEBUG   "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq/bin/libzmq-v143-mt-gd-4_3_6.dll")
+set(ZMQ_DLL_RELEASE "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq/bin/libzmq-mt-4_3_5.dll")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<IF:$<CONFIG:Debug>,${ZMQ_DLL_DEBUG},${ZMQ_DLL_RELEASE}>"
+        $<TARGET_FILE_DIR:${PROJECT_NAME}>
+    COMMENT "复制 libzmq 运行时 DLL"
+)
+
+# questdb_client DLL（Debug/Release 路径严格对应）
+set(QDBC_DLL_DEBUG   "${CMAKE_CURRENT_LIST_DIR}/3rd/install/questdb_client/bin/questdb_client.dll")
+set(QDBC_DLL_RELEASE "${CMAKE_CURRENT_LIST_DIR}/3rd/install/questdb_client/bin/questdb_client.dll")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<IF:$<CONFIG:Debug>,${QDBC_DLL_DEBUG},${QDBC_DLL_RELEASE}>"
+        $<TARGET_FILE_DIR:${PROJECT_NAME}>
+    COMMENT "复制 questdb client 运行时 DLL"
+)
+
 
 # ---------- 7. 拷贝 config 目录（显式区分配置目录，避免混放） ----------
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
