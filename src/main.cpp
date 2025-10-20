@@ -8,6 +8,7 @@
 #include "Strategy.h"
 #include "RiskManager.h"
 #include "Config.h"
+#include "DataStore.h"
 
 #include <zmq.hpp>
 #include <spdlog/spdlog.h>
@@ -69,12 +70,16 @@ int main()
     init_logger();
     spdlog::info("----------混沌交易系统开始启动----------");
 
+    auto store = create_questdb_store("127.0.0.1:9009", "postgresql://admin:quest@127.0.0.1:8812/qdb");
+
     // 实例化各模块（此处为伪代码，需补充具体实现）
     std::shared_ptr<Config> cfg = std::make_shared<Config>();
-    std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>();
+    std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>(std::move(store));
     std::shared_ptr<OrderManager> orderManager = std::make_shared<OrderManager>();
     std::shared_ptr<RiskManager> riskManager = std::make_shared<RiskManager>();
     std::unique_ptr<Strategy> strategy = std::make_unique<Strategy>();
+
+    marketData->Start();
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
     engine->setConfig(cfg);

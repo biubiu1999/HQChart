@@ -1,9 +1,14 @@
 #include "CTPMdApi.h"
 
+#include "MarketDataMessage.h"
+#include "SpscQueue.h"
+
 #include <spdlog/spdlog.h>
 #include <zmq.hpp>
 
 #include <stdio.h>
+
+extern SpscQueue<MdPacket>* g_mdQueue; // 定义在 MarketData.cpp
 
 // ZeroMQ PUB
 static zmq::context_t context(1);
@@ -220,57 +225,67 @@ void CTPMdHandler::OnRspUnSubForQuoteRsp(CThostFtdcSpecificInstrumentField* pSpe
 }
 
 ///深度行情通知
-void CTPMdHandler::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField* pDepthMarketData)
+void CTPMdHandler::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField* pMarketData)
 {
-    if (pDepthMarketData)
+    if (pMarketData)
     {
-        spdlog::debug("\tTradingDay [{}]", pDepthMarketData->TradingDay);
-        spdlog::debug("\tExchangeID [{}]", pDepthMarketData->ExchangeID);
-        spdlog::debug("\tLastPrice [{}]", pDepthMarketData->LastPrice);
-        spdlog::debug("\tPreSettlementPrice [{}]", pDepthMarketData->PreSettlementPrice);
-        spdlog::debug("\tPreClosePrice [{}]", pDepthMarketData->PreClosePrice);
-        spdlog::debug("\tPreOpenInterest [{}]", pDepthMarketData->PreOpenInterest);
-        spdlog::debug("\tOpenPrice [{}]", pDepthMarketData->OpenPrice);
-        spdlog::debug("\tHighestPrice [{}]", pDepthMarketData->HighestPrice);
-        spdlog::debug("\tLowestPrice [{}]", pDepthMarketData->LowestPrice);
-        spdlog::debug("\tVolume [{}]", pDepthMarketData->Volume);
-        spdlog::debug("\tTurnover [{}]", pDepthMarketData->Turnover);
-        spdlog::debug("\tOpenInterest [{}]", pDepthMarketData->OpenInterest);
-        spdlog::debug("\tClosePrice [{}]", pDepthMarketData->ClosePrice);
-        spdlog::debug("\tSettlementPrice [{}]", pDepthMarketData->SettlementPrice);
-        spdlog::debug("\tUpperLimitPrice [{}]", pDepthMarketData->UpperLimitPrice);
-        spdlog::debug("\tLowerLimitPrice [{}]", pDepthMarketData->LowerLimitPrice);
-        spdlog::debug("\tPreDelta [{}]", pDepthMarketData->PreDelta);
-        spdlog::debug("\tCurrDelta [{}]", pDepthMarketData->CurrDelta);
-        spdlog::debug("\tUpdateTime [{}]", pDepthMarketData->UpdateTime);
-        spdlog::debug("\tUpdateMillisec [{}]", pDepthMarketData->UpdateMillisec);
-        spdlog::debug("\tBidPrice1 [{}]", pDepthMarketData->BidPrice1);
-        spdlog::debug("\tBidVolume1 [{}]", pDepthMarketData->BidVolume1);
-        spdlog::debug("\tAskPrice1 [{}]", pDepthMarketData->AskPrice1);
-        spdlog::debug("\tAskVolume1 [{}]", pDepthMarketData->AskVolume1);
-        spdlog::debug("\tBidPrice2 [{}]", pDepthMarketData->BidPrice2);
-        spdlog::debug("\tBidVolume2 [{}]", pDepthMarketData->BidVolume2);
-        spdlog::debug("\tAskPrice2 [{}]", pDepthMarketData->AskPrice2);
-        spdlog::debug("\tAskVolume2 [{}]", pDepthMarketData->AskVolume2);
-        spdlog::debug("\tBidPrice3 [{}]", pDepthMarketData->BidPrice3);
-        spdlog::debug("\tBidVolume3 [{}]", pDepthMarketData->BidVolume3);
-        spdlog::debug("\tAskPrice3 [{}]", pDepthMarketData->AskPrice3);
-        spdlog::debug("\tAskVolume3 [{}]", pDepthMarketData->AskVolume3);
-        spdlog::debug("\tBidPrice4 [{}]", pDepthMarketData->BidPrice4);
-        spdlog::debug("\tBidVolume4 [{}]", pDepthMarketData->BidVolume4);
-        spdlog::debug("\tAskPrice4 [{}]", pDepthMarketData->AskPrice4);
-        spdlog::debug("\tAskVolume4 [{}]", pDepthMarketData->AskVolume4);
-        spdlog::debug("\tBidPrice5 [{}]", pDepthMarketData->BidPrice5);
-        spdlog::debug("\tBidVolume5 [{}]", pDepthMarketData->BidVolume5);
-        spdlog::debug("\tAskPrice5 [{}]", pDepthMarketData->AskPrice5);
-        spdlog::debug("\tAskVolume5 [{}]", pDepthMarketData->AskVolume5);
-        spdlog::debug("\tAveragePrice [{}]", pDepthMarketData->AveragePrice);
-        spdlog::debug("\tActionDay [{}]", pDepthMarketData->ActionDay);
-        spdlog::debug("\tInstrumentID [{}]", pDepthMarketData->InstrumentID);
-        spdlog::debug("\tExchangeInstID [{}]", pDepthMarketData->ExchangeInstID);
-        spdlog::debug("\tBandingUpperPrice [{}]", pDepthMarketData->BandingUpperPrice);
-        spdlog::debug("\tBandingLowerPrice [{}]", pDepthMarketData->BandingLowerPrice);
+        spdlog::debug("\tTradingDay [{}]", pMarketData->TradingDay);
+        spdlog::debug("\tExchangeID [{}]", pMarketData->ExchangeID);
+        spdlog::debug("\tLastPrice [{}]", pMarketData->LastPrice);
+        spdlog::debug("\tPreSettlementPrice [{}]", pMarketData->PreSettlementPrice);
+        spdlog::debug("\tPreClosePrice [{}]", pMarketData->PreClosePrice);
+        spdlog::debug("\tPreOpenInterest [{}]", pMarketData->PreOpenInterest);
+        spdlog::debug("\tOpenPrice [{}]", pMarketData->OpenPrice);
+        spdlog::debug("\tHighestPrice [{}]", pMarketData->HighestPrice);
+        spdlog::debug("\tLowestPrice [{}]", pMarketData->LowestPrice);
+        spdlog::debug("\tVolume [{}]", pMarketData->Volume);
+        spdlog::debug("\tTurnover [{}]", pMarketData->Turnover);
+        spdlog::debug("\tOpenInterest [{}]", pMarketData->OpenInterest);
+        spdlog::debug("\tClosePrice [{}]", pMarketData->ClosePrice);
+        spdlog::debug("\tSettlementPrice [{}]", pMarketData->SettlementPrice);
+        spdlog::debug("\tUpperLimitPrice [{}]", pMarketData->UpperLimitPrice);
+        spdlog::debug("\tLowerLimitPrice [{}]", pMarketData->LowerLimitPrice);
+        spdlog::debug("\tPreDelta [{}]", pMarketData->PreDelta);
+        spdlog::debug("\tCurrDelta [{}]", pMarketData->CurrDelta);
+        spdlog::debug("\tUpdateTime [{}]", pMarketData->UpdateTime);
+        spdlog::debug("\tUpdateMillisec [{}]", pMarketData->UpdateMillisec);
+        spdlog::debug("\tBidPrice1 [{}]", pMarketData->BidPrice1);
+        spdlog::debug("\tBidVolume1 [{}]", pMarketData->BidVolume1);
+        spdlog::debug("\tAskPrice1 [{}]", pMarketData->AskPrice1);
+        spdlog::debug("\tAskVolume1 [{}]", pMarketData->AskVolume1);
+        spdlog::debug("\tBidPrice2 [{}]", pMarketData->BidPrice2);
+        spdlog::debug("\tBidVolume2 [{}]", pMarketData->BidVolume2);
+        spdlog::debug("\tAskPrice2 [{}]", pMarketData->AskPrice2);
+        spdlog::debug("\tAskVolume2 [{}]", pMarketData->AskVolume2);
+        spdlog::debug("\tBidPrice3 [{}]", pMarketData->BidPrice3);
+        spdlog::debug("\tBidVolume3 [{}]", pMarketData->BidVolume3);
+        spdlog::debug("\tAskPrice3 [{}]", pMarketData->AskPrice3);
+        spdlog::debug("\tAskVolume3 [{}]", pMarketData->AskVolume3);
+        spdlog::debug("\tBidPrice4 [{}]", pMarketData->BidPrice4);
+        spdlog::debug("\tBidVolume4 [{}]", pMarketData->BidVolume4);
+        spdlog::debug("\tAskPrice4 [{}]", pMarketData->AskPrice4);
+        spdlog::debug("\tAskVolume4 [{}]", pMarketData->AskVolume4);
+        spdlog::debug("\tBidPrice5 [{}]", pMarketData->BidPrice5);
+        spdlog::debug("\tBidVolume5 [{}]", pMarketData->BidVolume5);
+        spdlog::debug("\tAskPrice5 [{}]", pMarketData->AskPrice5);
+        spdlog::debug("\tAskVolume5 [{}]", pMarketData->AskVolume5);
+        spdlog::debug("\tAveragePrice [{}]", pMarketData->AveragePrice);
+        spdlog::debug("\tActionDay [{}]", pMarketData->ActionDay);
+        spdlog::debug("\tInstrumentID [{}]", pMarketData->InstrumentID);
+        spdlog::debug("\tExchangeInstID [{}]", pMarketData->ExchangeInstID);
+        spdlog::debug("\tBandingUpperPrice [{}]", pMarketData->BandingUpperPrice);
+        spdlog::debug("\tBandingLowerPrice [{}]", pMarketData->BandingLowerPrice);
     }
+
+    if (!pMarketData) return;
+
+    MdPacket pkt;
+    pkt.type = MdPacket::DEPTH;
+    pkt.len = sizeof(*pMarketData);
+    pkt.data = *pMarketData; // 直接拷贝
+    if (!g_mdQueue->Push(pkt))
+        spdlog::warn("Md queue full, drop {}", pMarketData->InstrumentID);
+
 }
 
 void CTPMdHandler::OnRtnForQuoteRsp(CThostFtdcForQuoteRspField* pForQuoteRsp)
