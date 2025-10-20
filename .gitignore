@@ -4,8 +4,3 @@ HundunTrade.vsxproj.user
 x64/
 build/
 3rd/install
-3rd/libzmq
-3rd/cppzmq
-3rd/libpqxx
-3rd/questdb_client
-3rd/spdlog
