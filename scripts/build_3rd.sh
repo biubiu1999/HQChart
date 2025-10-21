@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# 颜色定义
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
+# 参数解析
 PROJECT_ROOT=""
 BUILD_TYPE="Debug"
 while [[ $# -gt 0 ]]; do
@@ -19,22 +21,17 @@ INSTALL_PREFIX="${ROOT_3RD}/install"
 JOBS=${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 
 echo -e "${GREEN}===== Build 3rd-party deps (${BUILD_TYPE}) =====${NC}"
-echo "ROOT_3RD      = ${ROOT_3RD}"
-echo "INSTALL_PREFIX= ${INSTALL_PREFIX}"
 
 COMPILE_ARGS=()
 case "${OSTYPE:-}" in
   msys*|cygwin*|win32*)
-    COMPILE_ARGS=(-G "Visual Studio 17 2022" -A x64)
-    ;;
+    COMPILE_ARGS=(-G "Visual Studio 17 2022" -A x64) ;;
   *)
-    COMPILE_ARGS=(-G "Unix Makefiles")
-    ;;
+    COMPILE_ARGS=(-G "Unix Makefiles") ;;
 esac
 
-mkdir -p "${INSTALL_PREFIX}"
-
 cmake_build_install () {
+  echo -e "${GREEN}===== Clean 3rd submodule build dir =====${NC}"
   local SRC="$1"; shift
   local BLD="${SRC}/build"
   rm -rf "${BLD}"
@@ -43,107 +40,94 @@ cmake_build_install () {
   cmake --install "${BLD}" --config "${BUILD_TYPE}"
 }
 
-# 1) spdlog -> spdlog::spdlog
+clean_build () {
+    local SPDLOG_BLD="${ROOT_3RD}/spdlog/build"
+    local ZMQ_BLD="${ROOT_3RD}/libzmq/build"
+    local CPPZMQ_BLD="${ROOT_3RD}/cppzmq/build"
+    local PQXX_BLD="${ROOT_3RD}/libpqxx/build"
+    local QDB_BLD="${ROOT_3RD}/questdb_client/build"
+
+    rm -rf "${SPDLOG_BLD}"
+    rm -rf "${ZMQ_BLD}"
+    rm -rf "${CPPZMQ_BLD}"
+    rm -rf "${PQXX_BLD}"
+    rm -rf "${QDB_BLD}"
+}
+
+# 1) spdlog
 build_spdlog () {
-  local SRC="${ROOT_3RD}/spdlog"
-  cmake_build_install "${SRC}" \
+  cmake_build_install "${ROOT_3RD}/spdlog" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/spdlog" \
     -DSPDLOG_BUILD_SHARED=OFF \
     -DSPDLOG_BUILD_EXAMPLE=OFF \
     -DSPDLOG_INSTALL=ON \
-    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include
+    -DCMAKE_INSTALL_LIBDIR=lib
 }
 
-# 2) libzmq -> ZeroMQConfig.cmake（导出 libzmq/libzmq-static 及／或 ZeroMQ::libzmq）
+# 2) libzmq
 build_libzmq () {
-  local SRC="${ROOT_3RD}/libzmq"
-  cmake_build_install "${SRC}" \
+  cmake_build_install "${ROOT_3RD}/libzmq" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/libzmq" \
     -DBUILD_SHARED_LIBS=ON \
     -DBUILD_TESTS=OFF -DZMQ_BUILD_TESTS=OFF \
-    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include
-  echo -e "${YELLOW}[libzmq] Installed files:${NC}"
-  find "${INSTALL_PREFIX}/libzmq" -maxdepth 5 -name "ZeroMQConfig.cmake" -print || true
+    -DCMAKE_INSTALL_LIBDIR=lib
 }
 
-# 3) cppzmq (header-only) -> cppzmqConfig.cmake / 目标 cppzmq
-build_cppzmq () {
+# 3) 拷贝 cppzmq 头文件到本工程 include/ 目录
+copy_cppzmq_headers () {
+  echo -e "${YELLOW}===== Copy cppzmq headers =====${NC}"
   local SRC="${ROOT_3RD}/cppzmq"
-  cmake_build_install "${SRC}" \
-    -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
-    -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/cppzmq" \
-    -DCPPZMQ_BUILD_TESTS=OFF -DCPPZMQ_BUILD_EXAMPLES=OFF \
-    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include
-  echo -e "${YELLOW}[cppzmq] Installed files:${NC}"
-  find "${INSTALL_PREFIX}/cppzmq" -maxdepth 5 -name "cppzmqConfig.cmake" -print || true
+  local DST="${PROJECT_ROOT}/3rd/install/cppzmq/include"
+  mkdir -p "${DST}"
+  cp -f "${SRC}/zmq.hpp"      "${DST}/"
+  cp -f "${SRC}/zmq_addon.hpp" "${DST}/"
+  echo -e "${GREEN}cppzmq headers copied to ${DST}${NC}"
 }
 
-# 4) c-questdb-client -> 自生成 QuestDBClientConfig.cmake / 目标 QuestDB::client
+# 4) c-questdb-client
 build_c_questdb_client () {
   local SRC="${ROOT_3RD}/questdb_client"
   local BLD="${SRC}/build"
   rm -rf "${BLD}"
-  cmake -S "${SRC}" -B "${BLD}" "${COMPILE_ARGS[@]}" -DCMAKE_BUILD_TYPE="${BUILD_TYPE}"
+  cmake -S "${SRC}" -B "${BLD}" "${COMPILE_ARGS[@]}" -DBUILD_SHARED_LIBS=ON
   cmake --build "${BLD}" --config "${BUILD_TYPE}" --parallel "${JOBS}"
 
   local PREFIX="${INSTALL_PREFIX}/c-questdb-client"
   mkdir -p "${PREFIX}/include" "${PREFIX}/lib" "${PREFIX}/bin" "${PREFIX}/cmake"
-
-  if [[ -d "${SRC}/include" ]]; then
-    rsync -a --delete "${SRC}/include/" "${PREFIX}/include/"
-  fi
-
+  echo -e "${RED}===== questdb client build finish =====${NC}"
   shopt -s nullglob
-  # Windows
+  [[ -d "${SRC}/include" ]] && cp -r "${SRC}/include/." "${PREFIX}/include/"
   [[ -f "${BLD}/c_questdb_client.dll" ]] && cp -f "${BLD}/c_questdb_client.dll" "${PREFIX}/bin/"
   [[ -f "${BLD}/c_questdb_client.lib" ]] && cp -f "${BLD}/c_questdb_client.lib" "${PREFIX}/lib/"
-  # Linux
   [[ -f "${BLD}/libc_questdb_client.so" ]] && cp -f "${BLD}/libc_questdb_client.so" "${PREFIX}/lib/"
-  # macOS
   [[ -f "${BLD}/libc_questdb_client.dylib" ]] && cp -f "${BLD}/libc_questdb_client.dylib" "${PREFIX}/lib/"
-
-  cat > "${PREFIX}/cmake/QuestDBClientConfig.cmake" <<'EOF'
-add_library(QuestDB::client SHARED IMPORTED GLOBAL)
-if(WIN32)
-  set_target_properties(QuestDB::client PROPERTIES
-    IMPORTED_IMPLIB "${CMAKE_CURRENT_LIST_DIR}/../lib/c_questdb_client.lib"
-    IMPORTED_LOCATION "${CMAKE_CURRENT_LIST_DIR}/../bin/c_questdb_client.dll")
-else()
-  set_target_properties(QuestDB::client PROPERTIES
-    IMPORTED_LOCATION "${CMAKE_CURRENT_LIST_DIR}/../lib/libc_questdb_client.so")
-endif()
-target_include_directories(QuestDB::client INTERFACE "${CMAKE_CURRENT_LIST_DIR}/../include")
-EOF
-  echo -e "${YELLOW}[c-questdb-client] Installed files:${NC}"
-  find "${PREFIX}" -maxdepth 5 -name "QuestDBClientConfig.cmake" -print || true
 }
 
-# 5) libpqxx (最新) -> pqxx::pqxx
+# 5) libpqxx
 build_libpqxx () {
-  local SRC="${ROOT_3RD}/libpqxx"
   local extra=()
   case "${OSTYPE:-}" in
-    msys*|cygwin*|win32*)
-      [[ -n "${PG_DIR:-}" ]] && extra=(-DPostgreSQL_ROOT="${PG_DIR}")
-      ;;
+    msys*|cygwin*|win32*) [[ -n "${PG_DIR:-}" ]] && extra=(-DPostgreSQL_ROOT="${PG_DIR}") ;;
   esac
-  cmake_build_install "${SRC}" \
+  cmake_build_install "${ROOT_3RD}/libpqxx" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/libpqxx" \
     -DSKIP_BUILD_TEST=ON \
-    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_INCLUDEDIR=include \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DPostgreSQL_ROOT="D:/Program Files/PostgreSQL"
     "${extra[@]}"
-  echo -e "${YELLOW}[libpqxx] Installed files:${NC}"
-  find "${INSTALL_PREFIX}/libpqxx" -maxdepth 5 -name "pqxx-config.cmake" -o -name "pqxxConfig.cmake" -print || true
 }
 
-build_spdlog
-build_libzmq
-build_cppzmq
-build_c_questdb_client
-build_libpqxx
 
-echo -e "${GREEN}===== 3rd-party install finished =====${NC}"
-command -v tree >/dev/null 2>&1 && tree -L 3 "${INSTALL_PREFIX}" || ls -R "${INSTALL_PREFIX}"
+clean_build
+# 按序执行
+#build_spdlog
+#build_libzmq
+#copy_cppzmq_headers
+build_c_questdb_client
+#build_libpqxx
+
+
+echo -e "${GREEN}===== 3rd-party install & header copy finished =====${NC}"
