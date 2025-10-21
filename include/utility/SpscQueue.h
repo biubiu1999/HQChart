@@ -4,10 +4,12 @@
 #include <vector>
 
 template<typename T>
-class SpscQueue {
+class SpscQueue
+{
 public:
     explicit SpscQueue(size_t size)
-        : queue_(size), mask_(size - 1) {
+        : queue_(size), mask_(size - 1)
+    {
         // size 必须是 2 的幂
     }
 
@@ -35,4 +37,5 @@ private:
     const size_t mask_;
     std::atomic<size_t> head_{ 0 };
     std::atomic<size_t> tail_{ 0 };
+
 };

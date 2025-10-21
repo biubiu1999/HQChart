@@ -4,7 +4,8 @@
 #include <vector>
 #include <memory>
 
-class DataStore {
+class DataStore
+{
 public:
     virtual ~DataStore() = default;
     virtual void start() = 0;

@@ -1,21 +1,11 @@
-// marketdata/MarketData.h
-#pragma once
-#include "CleanTick.h"
+// datastore/DataStore.cpp
 #include "DataStore.h"
-#include "SpscQueue.h"
+#include "QuestDBStore.h"
 #include <memory>
-#include <thread>
-#include <atomic>
 
-class MarketData {
-public:
-    explicit MarketData(std::unique_ptr<DataStore> store);
-    ~MarketData();
-    void start();
-    void stop();
-private:
-    void worker();
-    void on_depth(const CThostFtdcDepthMarketDataField& d);
-    struct Impl;
-    std::unique_ptr<Impl> pImpl;
-};
+/* 工厂函数：目前只实现 QuestDB 版本，后续可继续加 InfluxDBStore、ClickHouseStore 等 */
+std::unique_ptr<DataStore> create_questdb_store(std::string_view ilp_addr,
+    std::string_view pg_conn)
+{
+    return std::make_unique<QuestDBStore>(ilp_addr, pg_conn);
+}

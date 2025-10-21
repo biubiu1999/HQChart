@@ -1,27 +1,36 @@
-// datastore/QuestDBStore.cpp
+
+#pragma once
 #include "QuestDBStore.h"
 #include <spdlog/spdlog.h>
-#include <fmt/format.h>
+#include <format>
+#include <pqxx/params>
 
 using namespace std::chrono_literals;
 
-QuestDBStore::QuestDBStore(std::string_view ilp_addr,
-    std::string_view pg_conn)
-    : ilp_addr_(ilp_addr), pg_conn_str_(pg_conn), queue_(65536) {
+QuestDBStore::QuestDBStore(std::string_view ilp_addr, std::string_view pg_conn)
+    : ilp_addr_(ilp_addr)
+    , pg_conn_str_(pg_conn)
+    , queue_(65536)
+    , qdb_buffer(qdb_sender->new_buffer(64 * 1024)) // 64 KB 初始
+{
 }
 
-QuestDBStore::~QuestDBStore() { stop(); }
+QuestDBStore::~QuestDBStore() 
+{ 
+    stop();
+}
 
-void QuestDBStore::start() {
+void QuestDBStore::start()
+{
     running_ = true;
 
     /* ---------- 1. 初始化 QuestDB ILP ---------- */
     try {
         // 用官方提供的静态工厂：opts::from_conf 或 opts + line_sender
-        questdb::ingress::opts opt{ questdb::ingress::protocol::tcp,
+        qdb::opts opt{ qdb::protocol::tcp,
                                    ilp_addr_,
                                    9009 };       // 9009 是默认 ILP 端口
-        ilp_sender_ = std::make_unique<questdb::ingress::line_sender>(opt);
+        qdb_sender = std::make_unique<qdb::line_sender>(opt);
         spdlog::info("QuestDB ILP connected to {}", ilp_addr_);
     }
     catch (const std::exception& e) {
@@ -53,7 +62,8 @@ void QuestDBStore::start() {
     }
 
     /* ---------- 3. 启动落盘线程 ---------- */
-    worker_ = std::thread([this] {
+    worker_ = std::thread([this]
+        {
         CleanTick tick;
         while (running_) {
             while (queue_.Pop(tick)) write_pg(tick);
@@ -68,79 +78,95 @@ void QuestDBStore::start() {
     spdlog::info("QuestDBStore started");
 }
 
-void QuestDBStore::stop() {
+void QuestDBStore::stop()
+{
     running_ = false;
-    if (worker_.joinable()) worker_.join();
+    if (worker_.joinable())
+        worker_.join();
+
     flush_ilp();
     flush_pg();
-    if (ilp_sender_) ilp_sender_->close();
+
+    if (qdb_sender)
+        qdb_sender->close();
+
     spdlog::info("QuestDBStore stopped");
 }
 
 /* -------------------- 写接口 -------------------- */
-void QuestDBStore::write(const CleanTick& tick) {
+void QuestDBStore::write(const CleanTick& tick)
+{
     write_ilp(tick);          // 高速 ILP
+
     if (!queue_.Push(tick))   // 降级 PG
         spdlog::warn("Store queue full, drop tick");
 }
 
 /* -------------------- ILP 部分 -------------------- */
-void QuestDBStore::write_ilp(const CleanTick& tick) {
-    if (!ilp_sender_) return;
-    // 构造 ILP 行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000
-    fmt::format_to(std::back_inserter(ilp_buffer_),
-        "tick,instrument={} price={},volume={},open_interest={},"
-        "bid1={},ask1={} {}\n",
-        tick.instrument,
-        tick.price,
-        tick.volume,
-        tick.open_interest,
-        tick.bid1,
-        tick.ask1,
-        tick.ts_ns);
-    ++ilp_rows_;
-    if (ilp_rows_ >= 10000) flush_ilp();
+void QuestDBStore::write_ilp(const CleanTick& tick)
+{
+    if (!qdb_sender) return;
+
+    /* 1. 攒行数到 1w 再真正构造 buffer，避免频繁 new_buffer */
+    qdb_rows_++;
+
+    /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
+    qdb_buffer.table("tick")
+        .symbol("instrument", tick.instrument)
+        .column("price", tick.price)
+        .column("volume", static_cast<int64_t>(tick.volume))
+        .column("open_interest", tick.open_interest)
+        .column("bid1", tick.bid1)
+        .column("ask1", tick.ask1)
+        .at(questdb::ingress::timestamp_nanos{ tick.ts_ns });
+
+    if (qdb_rows_ >= 10000) flush_ilp();
 }
 
 void QuestDBStore::flush_ilp() {
-    if (!ilp_sender_ || ilp_buffer_.empty()) return;
-    try {
-        // 官方 API：直接塞原始字节即可
-        ilp_sender_->buffer(ilp_buffer_.data(), ilp_buffer_.size());
-        ilp_sender_->flush();
-        spdlog::debug("Flushed {} rows to QuestDB ILP", ilp_rows_);
+    if (!qdb_sender || qdb_buffer.row_count() == 0) return;
+
+    try
+    {
+        // 官方 API：发送并清空
+        qdb_sender->flush(qdb_buffer);
+        spdlog::debug("Flushed {} rows to QuestDB ILP", qdb_rows_);
     }
     catch (const std::exception& e) {
         spdlog::error("ILP flush failed: {}", e.what());
-        // 数据已同时在 PG 端，无需额外处理
     }
-    ilp_buffer_.clear();
-    ilp_rows_ = 0;
+
+    qdb_rows_ = 0;
+    /* buffer 已被 flush 清空，可继续复用 */
 }
 
-/* -------------------- PostgreSQL 部分 -------------------- */
+/* -------------------- PostgreSQL 写入部分 -------------------- */
 void QuestDBStore::write_pg(const CleanTick& tick) {
     try {
-        pg_tx_->exec0(
-            "INSERT INTO tick(ts,instrument,price,volume,open_interest,bid1,ask1) "
+        pg_tx_->exec_params(
+            "INSERT INTO tick(ts_ns,instrument,price,volume,open_interest,bid1,ask1) "
             "VALUES ($1,$2,$3,$4,$5,$6,$7)",
-            std::chrono::system_clock::time_point{ std::chrono::nanoseconds{tick.ts_ns} },
-            tick.instrument,
-            tick.price,
-            tick.volume,
-            tick.open_interest,
-            tick.bid1,
-            tick.ask1);
+            static_cast<long long>(tick.ts_ns),
+            tick.instrument, tick.price,
+            static_cast<long long>(tick.volume),
+            tick.open_interest, tick.bid1, tick.ask1
+        );
+
         ++pg_rows_;
         if (pg_rows_ >= 10000) flush_pg();
     }
     catch (const std::exception& e) {
-        spdlog::error("PG write failed: {}", e.what());
+        spdlog::error("PG write failed: {}, tick dropped", e.what());
+        try { pg_tx_->abort(); }
+        catch (...) {}
+        pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
     }
 }
 
-void QuestDBStore::flush_pg() {
+void QuestDBStore::flush_pg()
+{
     if (!pg_tx_ || pg_rows_ == 0) return;
+
     try {
         pg_tx_->commit();
         pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
@@ -149,19 +175,20 @@ void QuestDBStore::flush_pg() {
     catch (const std::exception& e) {
         spdlog::error("PG commit failed: {}", e.what());
     }
+
     pg_rows_ = 0;
 }
 
 /* -------------------- 读接口 -------------------- */
 std::vector<CleanTick>
-QuestDBStore::read(std::string_view instrument,
-    int64_t start_ns,
-    int64_t end_ns) {
+QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns)
+{
     std::vector<CleanTick> out;
     if (!pg_conn_) return out;
+
     try {
         pqxx::work tx(*pg_conn_);
-        auto sql = fmt::format(
+        auto sql = std::format(
             "SELECT ts,price,volume,open_interest,bid1,ask1 "
             "FROM tick "
             "WHERE instrument = {} "
@@ -169,14 +196,12 @@ QuestDBStore::read(std::string_view instrument,
             "  AND ts <  $2 "
             "ORDER BY ts;",
             tx.quote(instrument));          // 防注入
-        auto start_tp = std::chrono::system_clock::time_point{ std::chrono::nanoseconds{start_ns} };
-        auto end_tp = std::chrono::system_clock::time_point{ std::chrono::nanoseconds{end_ns} };
-        auto res = tx.exec_params(sql, start_tp, end_tp);
-        for (const auto& row : res) {
+
+        auto res = tx.exec_params(sql, start_ns, end_ns);
+        for (const auto& row : res)
+        {
             CleanTick t;
-            t.ts_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                row[0].as<std::chrono::system_clock::time_point>().time_since_epoch())
-                .count();
+            t.ts_ns = row["ts_ns"].as<long long>();  // 或 row[0].as<long long>()
             t.instrument = instrument;
             t.price = row[1].as<double>();
             t.volume = row[2].as<int64_t>();
@@ -189,5 +214,6 @@ QuestDBStore::read(std::string_view instrument,
     catch (const std::exception& e) {
         spdlog::error("read failed: {}", e.what());
     }
+
     return out;
 }

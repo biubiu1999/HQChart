@@ -1,19 +1,24 @@
-// MarketData.h
 #pragma once
+#include "DataStore.h"
+#include "SpscQueue.h"
+#include "ThostFtdcUserApiStruct.h"
+
 #include <memory>
 #include <thread>
 #include <atomic>
-#include "MarketDataMessage.h"
 
 class MarketData {
 public:
-    MarketData();
+    explicit MarketData(std::unique_ptr<DataStore> store);
     ~MarketData();
-    void Start();                // 启动工作线程
-    void Stop();                 // 优雅退出
+
+    void start();      // 启动工作线程
+    void stop();       // 优雅停止
+
 private:
-    void Worker();               // 真正的工作线程函数
-    void OnDepth(const CThostFtdcDepthMarketDataField& d); // 清洗+存储
-    class Impl;
+    void worker();     // 消费线程
+    void on_depth(const CThostFtdcDepthMarketDataField& d); // 清洗+落地
+
+    struct Impl;
     std::unique_ptr<Impl> pImpl;
 };

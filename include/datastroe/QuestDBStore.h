@@ -1,14 +1,19 @@
 // datastore/QuestDBStore.h
 #pragma once
 #include "DataStore.h"
+#include "SpscQueue.h"
+
 #include <line_sender.hpp>
 #include <pqxx/pqxx>
 #include <thread>
 #include <atomic>
 #include <vector>
 
+namespace qdb = questdb::ingress;
+
 class QuestDBStore : public DataStore {
 public:
+    QuestDBStore() = default;
     QuestDBStore(std::string_view ilp_addr, std::string_view pg_conn);
     ~QuestDBStore() override;
     void start() override;
@@ -25,12 +30,12 @@ private:
 
     // 参数
     std::string ilp_addr_;
-    std::string pg_conn_;
+    std::string pg_conn_str_;
 
     // QuestDB
-    std::unique_ptr<questdb::ilp::line_sender> ilp_sender_;
-    std::string ilp_buffer_;
-    size_t      ilp_rows_ = 0;
+    std::unique_ptr<qdb::line_sender> qdb_sender;
+    qdb::line_sender_buffer qdb_buffer;
+    size_t      qdb_rows_ = 0;
 
     // PostgreSQL
     std::unique_ptr<pqxx::connection> pg_conn_;

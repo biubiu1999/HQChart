@@ -79,7 +79,7 @@ int main()
     std::shared_ptr<RiskManager> riskManager = std::make_shared<RiskManager>();
     std::unique_ptr<Strategy> strategy = std::make_unique<Strategy>();
 
-    marketData->Start();
+    marketData->start();
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
     engine->setConfig(cfg);

@@ -3,7 +3,8 @@
 #include <cstdint>
 #include <string>
 
-struct CleanTick {
+struct CleanTick
+{
     int64_t     ts_ns;          // 纳秒时间戳
     std::string instrument;
     double      price;

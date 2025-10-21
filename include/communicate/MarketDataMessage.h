@@ -4,7 +4,8 @@
 #include <cstring>
 #include "ThostFtdcUserApiStruct.h"
 
-struct alignas(64) MdPacket {
+struct alignas(64) MdPacket
+{
     enum Type : uint8_t { DEPTH = 1 };
 
     Type     type = DEPTH;
