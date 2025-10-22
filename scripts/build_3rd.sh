@@ -31,7 +31,7 @@ case "${OSTYPE:-}" in
 esac
 
 cmake_build_install () {
-  echo -e "${GREEN}===== Clean 3rd submodule build dir =====${NC}"
+  echo -e "${GREEN}===== Clean 3rd submodule install dir =====${NC}"
   local SRC="$1"; shift
   local BLD="${SRC}/build"
   rm -rf "${BLD}"
@@ -41,6 +41,7 @@ cmake_build_install () {
 }
 
 clean_build () {
+    echo -e "${GREEN}===== Clean 3rd submodule build dir =====${NC}"
     local SPDLOG_BLD="${ROOT_3RD}/spdlog/build"
     local ZMQ_BLD="${ROOT_3RD}/libzmq/build"
     local CPPZMQ_BLD="${ROOT_3RD}/cppzmq/build"
@@ -79,7 +80,7 @@ build_libzmq () {
 copy_cppzmq_headers () {
   echo -e "${YELLOW}===== Copy cppzmq headers =====${NC}"
   local SRC="${ROOT_3RD}/cppzmq"
-  local DST="${PROJECT_ROOT}/3rd/install/cppzmq/include"
+  local DST="${PROJECT_ROOT}/3rd/install/libzmq/include"
   mkdir -p "${DST}"
   cp -f "${SRC}/zmq.hpp"      "${DST}/"
   cp -f "${SRC}/zmq_addon.hpp" "${DST}/"
@@ -94,15 +95,22 @@ build_c_questdb_client () {
   cmake -S "${SRC}" -B "${BLD}" "${COMPILE_ARGS[@]}" -DBUILD_SHARED_LIBS=ON
   cmake --build "${BLD}" --config "${BUILD_TYPE}" --parallel "${JOBS}"
 
-  local PREFIX="${INSTALL_PREFIX}/c-questdb-client"
+  local PREFIX="${INSTALL_PREFIX}/questdb_client"
   mkdir -p "${PREFIX}/include" "${PREFIX}/lib" "${PREFIX}/bin" "${PREFIX}/cmake"
   echo -e "${RED}===== questdb client build finish =====${NC}"
-  shopt -s nullglob
+
   [[ -d "${SRC}/include" ]] && cp -r "${SRC}/include/." "${PREFIX}/include/"
-  [[ -f "${BLD}/c_questdb_client.dll" ]] && cp -f "${BLD}/c_questdb_client.dll" "${PREFIX}/bin/"
-  [[ -f "${BLD}/c_questdb_client.lib" ]] && cp -f "${BLD}/c_questdb_client.lib" "${PREFIX}/lib/"
-  [[ -f "${BLD}/libc_questdb_client.so" ]] && cp -f "${BLD}/libc_questdb_client.so" "${PREFIX}/lib/"
-  [[ -f "${BLD}/libc_questdb_client.dylib" ]] && cp -f "${BLD}/libc_questdb_client.dylib" "${PREFIX}/lib/"
+  case "${OSTYPE:-}" in
+  msys*|cygwin*|win32*)
+    ls -l "${BLD}"/questdb_client.*
+    [[ -f "${BLD}/questdb_client.lib" ]] && cp -f "${BLD}/questdb_client.lib" "${PREFIX}/lib/"
+    cp -f "${PROJECT_ROOT}/scripts/QuestDBClientConfig.cmake" "${PREFIX}/cmake/"
+    ;;
+  *)
+    ls -l "${BLD}"/libquestdb_client.*
+    [[ -f "${BLD}/libquestdb_client.so" ]] && cp -f "${BLD}/libquestdb_client.so" "${PREFIX}/lib/"
+    ;;
+  esac
 }
 
 # 5) libpqxx
@@ -123,11 +131,11 @@ build_libpqxx () {
 
 clean_build
 # 按序执行
-#build_spdlog
-#build_libzmq
-#copy_cppzmq_headers
+build_spdlog
+build_libzmq
+copy_cppzmq_headers
 build_c_questdb_client
-#build_libpqxx
+build_libpqxx
 
 
 echo -e "${GREEN}===== 3rd-party install & header copy finished =====${NC}"

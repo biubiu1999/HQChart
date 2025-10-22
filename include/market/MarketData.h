@@ -2,10 +2,13 @@
 #include "DataStore.h"
 #include "SpscQueue.h"
 #include "ThostFtdcUserApiStruct.h"
+#include "MarketDataMessage.h"
 
 #include <memory>
 #include <thread>
 #include <atomic>
+
+extern SpscQueue<MdPacket> g_mdQueue;   // 声明对象
 
 class MarketData {
 public:

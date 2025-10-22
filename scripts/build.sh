@@ -41,6 +41,7 @@ rm -rf "${BUILD_ROOT}" && mkdir -p "${BUILD_ROOT}"
 if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
     cmake -G "Visual Studio 17 2022" -A x64 -S "$PROJECT_ROOT" -B "$BUILD_ROOT" \
       -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+      -DPostgreSQL_ROOT="D:/Program Files/PostgreSQL" \
       -DCMAKE_PREFIX_PATH="$INSTALL_3RD"
 
     cmake --build "$BUILD_ROOT" --config "$BUILD_TYPE" --parallel "$JOBS"
@@ -54,8 +55,5 @@ else
     cmake --build "$BUILD_ROOT" --parallel "$JOBS"
     cmake --install "$BUILD_ROOT"
 fi
-
-cmake --build "$BUILD_ROOT" --config "$BUILD_TYPE" --parallel "$JOBS"
-cmake --install "$BUILD_ROOT" --config "$BUILD_TYPE"
 
 echo -e "${GREEN}全部构建完成！产物在 ${BUILD_ROOT}/bin${NC}" 

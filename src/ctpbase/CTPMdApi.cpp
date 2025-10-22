@@ -8,7 +8,7 @@
 
 #include <stdio.h>
 
-extern SpscQueue<MdPacket>* g_mdQueue; // 定义在 MarketData.cpp
+extern SpscQueue<MdPacket> g_mdQueue; // 定义在 MarketData.cpp
 
 // ZeroMQ PUB
 static zmq::context_t context(1);
@@ -283,7 +283,7 @@ void CTPMdHandler::OnRtnDepthMarketData(CThostFtdcDepthMarketDataField* pMarketD
     pkt.type = MdPacket::DEPTH;
     pkt.len = sizeof(*pMarketData);
     pkt.data = *pMarketData; // 直接拷贝
-    if (!g_mdQueue->Push(pkt))
+    if (!g_mdQueue.Push(pkt))
         spdlog::warn("Md queue full, drop {}", pMarketData->InstrumentID);
 
 }

@@ -1,10 +1,9 @@
 #include "MarketData.h"
-#include "MarketDataMessage.h"
 
 #include <spdlog/spdlog.h>
 #include <chrono>
 
-extern SpscQueue<MdPacket> g_mdQueue;   // 定义在 CTPMdApi.cpp
+SpscQueue<MdPacket> g_mdQueue{1<<20};
 
 struct MarketData::Impl {
     std::unique_ptr<DataStore> store;

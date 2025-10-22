@@ -11,7 +11,7 @@ QuestDBStore::QuestDBStore(std::string_view ilp_addr, std::string_view pg_conn)
     : ilp_addr_(ilp_addr)
     , pg_conn_str_(pg_conn)
     , queue_(65536)
-    , qdb_buffer(qdb_sender->new_buffer(64 * 1024)) // 64 KB 初始
+    , qdb_buffer(nullptr)
 {
 }
 
@@ -109,9 +109,13 @@ void QuestDBStore::write_ilp(const CleanTick& tick)
 
     /* 1. 攒行数到 1w 再真正构造 buffer，避免频繁 new_buffer */
     qdb_rows_++;
+    if (qdb_buffer == nullptr)
+    {
+        *qdb_buffer = qdb_sender->new_buffer(64 * 1024);
+    }
 
     /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
-    qdb_buffer.table("tick")
+    qdb_buffer->table("tick")
         .symbol("instrument", tick.instrument)
         .column("price", tick.price)
         .column("volume", static_cast<int64_t>(tick.volume))
@@ -124,12 +128,13 @@ void QuestDBStore::write_ilp(const CleanTick& tick)
 }
 
 void QuestDBStore::flush_ilp() {
-    if (!qdb_sender || qdb_buffer.row_count() == 0) return;
+    if (!qdb_sender || qdb_buffer->row_count() == 0) return;
 
     try
     {
         // 官方 API：发送并清空
-        qdb_sender->flush(qdb_buffer);
+        qdb_sender->flush(*qdb_buffer);
+        qdb_buffer = nullptr;
         spdlog::debug("Flushed {} rows to QuestDB ILP", qdb_rows_);
     }
     catch (const std::exception& e) {
