@@ -11,8 +11,12 @@ QuestDBStore::QuestDBStore(std::string_view ilp_addr, std::string_view pg_conn)
     : ilp_addr_(ilp_addr)
     , pg_conn_str_(pg_conn)
     , queue_(65536)
-    , qdb_buffer(nullptr)
+    , qdb_sender(std::make_unique<qdb::line_sender>(
+        qdb::opts{ qdb::protocol::tcp, ilp_addr_, 9009 }))
+    , qdb_buffer(qdb_sender->new_buffer(64 * 1024))   // 直接构造
+
 {
+
 }
 
 QuestDBStore::~QuestDBStore() 
@@ -25,17 +29,7 @@ void QuestDBStore::start()
     running_ = true;
 
     /* ---------- 1. 初始化 QuestDB ILP ---------- */
-    try {
-        // 用官方提供的静态工厂：opts::from_conf 或 opts + line_sender
-        qdb::opts opt{ qdb::protocol::tcp,
-                                   ilp_addr_,
-                                   9009 };       // 9009 是默认 ILP 端口
-        qdb_sender = std::make_unique<qdb::line_sender>(opt);
-        spdlog::info("QuestDB ILP connected to {}", ilp_addr_);
-    }
-    catch (const std::exception& e) {
-        spdlog::warn("QuestDB ILP start failed: {}, will use PG only", e.what());
-    }
+    // questdb 已经在构造函数中初始化了
 
     /* ---------- 2. 初始化 PostgreSQL ---------- */
     try {
@@ -66,7 +60,7 @@ void QuestDBStore::start()
         {
         CleanTick tick;
         while (running_) {
-            while (queue_.Pop(tick)) write_pg(tick);
+            while (queue_.Pop(tick)) write_ilp(tick);
             flush_ilp();
             std::this_thread::sleep_for(100ms);
         }
@@ -109,13 +103,9 @@ void QuestDBStore::write_ilp(const CleanTick& tick)
 
     /* 1. 攒行数到 1w 再真正构造 buffer，避免频繁 new_buffer */
     qdb_rows_++;
-    if (qdb_buffer == nullptr)
-    {
-        *qdb_buffer = qdb_sender->new_buffer(64 * 1024);
-    }
 
     /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
-    qdb_buffer->table("tick")
+    qdb_buffer.table("tick")
         .symbol("instrument", tick.instrument)
         .column("price", tick.price)
         .column("volume", static_cast<int64_t>(tick.volume))
@@ -127,14 +117,14 @@ void QuestDBStore::write_ilp(const CleanTick& tick)
     if (qdb_rows_ >= 10000) flush_ilp();
 }
 
-void QuestDBStore::flush_ilp() {
-    if (!qdb_sender || qdb_buffer->row_count() == 0) return;
+void QuestDBStore::flush_ilp()
+{
+    if (!qdb_sender || qdb_buffer.row_count() == 0) return;
 
     try
     {
         // 官方 API：发送并清空
-        qdb_sender->flush(*qdb_buffer);
-        qdb_buffer = nullptr;
+        qdb_sender->flush(qdb_buffer);
         spdlog::debug("Flushed {} rows to QuestDB ILP", qdb_rows_);
     }
     catch (const std::exception& e) {
@@ -146,19 +136,22 @@ void QuestDBStore::flush_ilp() {
 }
 
 /* -------------------- PostgreSQL 写入部分 -------------------- */
-void QuestDBStore::write_pg(const CleanTick& tick) {
-    try {
-        pg_tx_->exec_params(
-            "INSERT INTO tick(ts_ns,instrument,price,volume,open_interest,bid1,ask1) "
-            "VALUES ($1,$2,$3,$4,$5,$6,$7)",
-            static_cast<long long>(tick.ts_ns),
-            tick.instrument, tick.price,
-            static_cast<long long>(tick.volume),
-            tick.open_interest, tick.bid1, tick.ask1
-        );
+void QuestDBStore::write_pg(const CleanTick& tick)
+{
+    pg_tx_->exec_params(
+        "INSERT INTO tick(ts_ns,instrument,price,volume,open_interest,bid1,ask1) "
+        "VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        static_cast<long long>(tick.ts_ns),
+        tick.instrument, tick.price,
+        static_cast<long long>(tick.volume),
+        tick.open_interest, tick.bid1, tick.ask1
+    );
 
-        ++pg_rows_;
-        if (pg_rows_ >= 10000) flush_pg();
+    ++pg_rows_;
+    if (pg_rows_ >= 10000) flush_pg();
+
+    try {
+        
     }
     catch (const std::exception& e) {
         spdlog::error("PG write failed: {}, tick dropped", e.what());

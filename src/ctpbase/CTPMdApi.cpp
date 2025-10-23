@@ -7,6 +7,9 @@
 #include <zmq.hpp>
 
 #include <stdio.h>
+#include <filesystem>
+
+namespace fs = std::filesystem;
 
 extern SpscQueue<MdPacket> g_mdQueue; // 定义在 MarketData.cpp
 
@@ -308,6 +311,10 @@ void CTPMdHandler::OnRtnForQuoteRsp(CThostFtdcForQuoteRspField* pForQuoteRsp)
 CTPMdApi::CTPMdApi(const std::string& flowPath)
     : m_pCfg(nullptr)
 {
+    if (!fs::exists(flowPath))
+    {
+        fs::create_directories(flowPath);
+    }
     m_pApi = CThostFtdcMdApi::CreateFtdcMdApi(flowPath.c_str());
     spdlog::info("CreateFtdcMdApi flowPath={} version={}", flowPath.c_str(), m_pApi->GetApiVersion());
 }

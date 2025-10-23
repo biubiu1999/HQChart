@@ -34,7 +34,7 @@ private:
 
     // QuestDB
     std::unique_ptr<qdb::line_sender> qdb_sender;
-    qdb::line_sender_buffer* qdb_buffer;
+    qdb::line_sender_buffer qdb_buffer;
     size_t      qdb_rows_ = 0;
 
     // PostgreSQL

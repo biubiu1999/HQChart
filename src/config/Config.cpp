@@ -39,8 +39,6 @@ public:
     string m_AuthCode;
     // APPID
     string m_AppID;
-    // 产品信息
-    string m_InstrumentID;
 };
 
 ConfigPrivate::ConfigPrivate()
@@ -116,11 +114,6 @@ void ConfigPrivate::LoadConfig()
             m_AppID = value;
             spdlog::info("配置AppID: {}", value);
         }
-        else if (key == "InstrumentID") {
-            m_InstrumentID = value;
-            spdlog::info("配置InstrumentID: {}", value);
-        }
-
     }
 }
 
@@ -196,9 +189,4 @@ string Config::GetAuthCode() const
 string Config::GetAppID() const
 {
     return d->m_AppID;
-}
-
-string Config::GetInstrumentID() const
-{
-    return d->m_InstrumentID;
 }

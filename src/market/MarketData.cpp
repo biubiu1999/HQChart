@@ -56,8 +56,7 @@ void MarketData::on_depth(const CThostFtdcDepthMarketDataField& d) {
     /* 2. 构造 CleanTick */
     CleanTick t;
     t.ts_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::system_clock::now().time_since_epoch())
-        .count();
+        std::chrono::system_clock::now().time_since_epoch()).count();
     t.instrument = d.InstrumentID;
     t.price = d.LastPrice;
     t.volume = d.Volume;

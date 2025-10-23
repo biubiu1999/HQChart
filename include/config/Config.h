@@ -35,8 +35,6 @@ public:
     string GetAuthCode() const;
     // 获取AppID
     string GetAppID() const;
-    // 获取InstrumentID
-    string GetInstrumentID() const;
 private:
     ConfigPrivate* d;
 };

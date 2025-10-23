@@ -63,7 +63,7 @@ void TradeEngine::HandleMsg(const string& msg)
     else if (msg == "MdLoginSuccess")
     {
         spdlog::info("TradeEngine::HandleMsg 收到行情登录成功消息，开始订阅行情");
-        vector<string> instruments = { d->m_cfg->GetInstrumentID() };
+        vector<string> instruments = { "au2512", "i2601", "SA601", "IF2512","sc2512" };
         d->m_api->Subscribe(instruments);
     }
 

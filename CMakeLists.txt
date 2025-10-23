@@ -14,9 +14,6 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/$<CONFIG>")
 if(UNIX AND NOT APPLE)
   set(CMAKE_BUILD_RPATH "\$ORIGIN")
   set(CMAKE_INSTALL_RPATH "\$ORIGIN")
-elseif(APPLE)
-  set(CMAKE_BUILD_RPATH "@loader_path")
-  set(CMAKE_INSTALL_RPATH "@loader_path")
 endif()
 
 # 源码
@@ -148,17 +145,25 @@ message(STATUS "调试工作目录：$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 # ----------- 运行时 DLL 整包平铺拷贝（调试阶段） -----------
 set(_RUN_DIR "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 
+message(STATUS "安装 libzmq 运行库")
+
 # 1. libzmq 全部 dll 直接扔输出目录
 install(DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq/bin/"
         DESTINATION "${_RUN_DIR}"
         FILES_MATCHING PATTERN "*.dll"
         PATTERN "*/" EXCLUDE)
+
+message(STATUS "安装 PostgreSQL 运行库")
+
 # 2. PostgreSQL
 install(FILES "${PostgreSQL_ROOT}/bin/libpq.dll" DESTINATION "${_RUN_DIR}")
 install(FILES "${PostgreSQL_ROOT}/bin/libintl-9.dll" DESTINATION "${_RUN_DIR}")
 install(FILES "${PostgreSQL_ROOT}/bin/libcrypto-3-x64.dll" DESTINATION "${_RUN_DIR}")
 install(FILES "${PostgreSQL_ROOT}/bin/libssl-3-x64.dll" DESTINATION "${_RUN_DIR}")
 install(FILES "${PostgreSQL_ROOT}/bin/libiconv-2.dll" DESTINATION "${_RUN_DIR}")
+install(FILES "${PostgreSQL_ROOT}/bin/libwinpthread-1.dll" DESTINATION "${_RUN_DIR}")
+
+message(STATUS "安装 CTP 运行库")
 
 # 3. CTP（有就拷，没有也不报错）
 file(GLOB _ctp_dlls )
@@ -168,4 +173,4 @@ install(DIRECTORY "${CTP_ROOT}/bin/x64/"
         PATTERN "*/" EXCLUDE)
 
 # 原有 install 命令保持不变
-install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
+install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${_RUN_DIR}")

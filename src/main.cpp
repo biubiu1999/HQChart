@@ -70,7 +70,7 @@ int main()
     init_logger();
     spdlog::info("----------混沌交易系统开始启动----------");
 
-    auto store = create_questdb_store("127.0.0.1:9009", "postgresql://admin:quest@127.0.0.1:8812/qdb");
+    auto store = create_questdb_store("localhost", "postgresql://admin:quest@127.0.0.1:8812/qdb");
 
     // 实例化各模块（此处为伪代码，需补充具体实现）
     std::shared_ptr<Config> cfg = std::make_shared<Config>();
