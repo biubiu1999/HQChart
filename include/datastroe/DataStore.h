@@ -1,6 +1,6 @@
 // datastore/DataStore.h
 #pragma once
-#include "CleanTick.h"
+#include "TickDef.h"
 #include <vector>
 #include <memory>
 
@@ -10,8 +10,8 @@ public:
     virtual ~DataStore() = default;
     virtual void start() = 0;
     virtual void stop() = 0;
-    virtual void write(const CleanTick& tick) = 0;          // 实时写
-    virtual std::vector<CleanTick> read(std::string_view instrument,
+    virtual void write(const FutureTick& tick) = 0;          // 实时写
+    virtual std::vector<FutureTick> read(std::string_view instrument,
         int64_t start_ns,
         int64_t end_ns) = 0; // 回测读
 };

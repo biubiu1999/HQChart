@@ -96,7 +96,7 @@ void ConfigPrivate::LoadConfig()
         }
         else if (key == "Password") {
             m_Password = value;
-            spdlog::info("配置Password: {}", value);
+            spdlog::info("配置Password: {}", "******");
         }
         else if (key == "InvestorID") {
             m_InvestorID = value;
@@ -108,7 +108,7 @@ void ConfigPrivate::LoadConfig()
         }
         else if (key == "AuthCode") {
             m_AuthCode = value;
-            spdlog::info("配置AuthCode: {}", value);
+            spdlog::info("配置AuthCode: {}", "******");
         }
         else if (key == "AppID") {
             m_AppID = value;

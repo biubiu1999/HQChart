@@ -58,15 +58,15 @@ void QuestDBStore::start()
     /* ---------- 3. 启动落盘线程 ---------- */
     worker_ = std::thread([this]
         {
-        CleanTick tick;
-        while (running_) {
-            while (queue_.Pop(tick)) write_ilp(tick);
+            FutureTick tick;
+            while (running_) {
+                while (queue_.Pop(tick)) write_ilp(tick);
+                flush_ilp();
+                std::this_thread::sleep_for(100ms);
+            }
+            while (queue_.Pop(tick)) write_pg(tick);
             flush_ilp();
-            std::this_thread::sleep_for(100ms);
-        }
-        while (queue_.Pop(tick)) write_pg(tick);
-        flush_ilp();
-        flush_pg();
+            flush_pg();
         });
 
     spdlog::info("QuestDBStore started");
@@ -88,7 +88,7 @@ void QuestDBStore::stop()
 }
 
 /* -------------------- 写接口 -------------------- */
-void QuestDBStore::write(const CleanTick& tick)
+void QuestDBStore::write(const FutureTick& tick)
 {
     write_ilp(tick);          // 高速 ILP
 
@@ -97,7 +97,7 @@ void QuestDBStore::write(const CleanTick& tick)
 }
 
 /* -------------------- ILP 部分 -------------------- */
-void QuestDBStore::write_ilp(const CleanTick& tick)
+void QuestDBStore::write_ilp(const FutureTick& tick)
 {
     if (!qdb_sender) return;
 
@@ -105,8 +105,7 @@ void QuestDBStore::write_ilp(const CleanTick& tick)
     qdb_rows_++;
 
     /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
-    qdb_buffer.table("tick")
-        .symbol("instrument", tick.instrument)
+    qdb_buffer.table(tick.instrument)
         .column("price", tick.price)
         .column("volume", static_cast<int64_t>(tick.volume))
         .column("open_interest", tick.open_interest)
@@ -136,7 +135,7 @@ void QuestDBStore::flush_ilp()
 }
 
 /* -------------------- PostgreSQL 写入部分 -------------------- */
-void QuestDBStore::write_pg(const CleanTick& tick)
+void QuestDBStore::write_pg(const FutureTick& tick)
 {
     pg_tx_->exec_params(
         "INSERT INTO tick(ts_ns,instrument,price,volume,open_interest,bid1,ask1) "
@@ -178,10 +177,10 @@ void QuestDBStore::flush_pg()
 }
 
 /* -------------------- 读接口 -------------------- */
-std::vector<CleanTick>
+std::vector<FutureTick>
 QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns)
 {
-    std::vector<CleanTick> out;
+    std::vector<FutureTick> out;
     if (!pg_conn_) return out;
 
     try {
@@ -198,7 +197,7 @@ QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns
         auto res = tx.exec_params(sql, start_ns, end_ns);
         for (const auto& row : res)
         {
-            CleanTick t;
+            FutureTick t;
             t.ts_ns = row["ts_ns"].as<long long>();  // 或 row[0].as<long long>()
             t.instrument = instrument;
             t.price = row[1].as<double>();

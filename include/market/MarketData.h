@@ -21,6 +21,10 @@ public:
 private:
     void worker();     // 消费线程
     void on_depth(const CThostFtdcDepthMarketDataField& d); // 清洗+落地
+    // 转换数据结构
+    void Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick);
+    // 拼接ns时间戳
+    void ConcatenateTimeNs(const char* date, const char* time, const char* milsec);
 
     struct Impl;
     std::unique_ptr<Impl> pImpl;

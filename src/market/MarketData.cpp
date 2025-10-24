@@ -54,16 +54,37 @@ void MarketData::on_depth(const CThostFtdcDepthMarketDataField& d) {
     }
 
     /* 2. 构造 CleanTick */
-    CleanTick t;
-    t.ts_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
-    t.instrument = d.InstrumentID;
-    t.price = d.LastPrice;
-    t.volume = d.Volume;
-    t.open_interest = d.OpenInterest;
-    t.bid1 = d.BidPrice1;
-    t.ask1 = d.AskPrice1;
-
+    FutureTick tick;
+    
     /* 3. 落盘 */
-    pImpl->store->write(t);
+    pImpl->store->write(tick);
+}
+
+// 数据结构转换
+void MarketData::Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick)
+{
+    tick.ts_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    tick.instrument = d.InstrumentID;
+    tick.price = d.LastPrice;
+    tick.pre_settle_price = d.PreSettlementPrice;   // 昨日结算价
+    tick.pre_close_price = d.PreClosePrice;         // 昨日收盘价
+    tick.pre_oi = d.PreOpenInterest;                // 昨日持仓
+    tick.open_price = d.OpenPrice;                  // 开盘价
+    tick.highest_price = d.HighestPrice;            // 最高价
+    tick.lowest_price = d.LowestPrice;              // 最低价
+    tick.volume = d.Volume;                         // 成交量
+    tick.turnover = d.Turnover;                     // 成交额
+    tick.open_interest = d.OpenInterest;            // 持仓量
+    tick.bid_price1 = d.BidPrice1;
+    tick.bid_volume1 = d.BidVolume1;
+    tick.ask_price1 = d.AskPrice1;
+    tick.bid_price1 = d.BidPrice1;
+
+}
+
+// 拼接ns时间戳
+void MarketData::ConcatenateTimeNs(const char* date, const char* time, const char* milsec)
+{
+
 }
