@@ -13,23 +13,22 @@ namespace fs = std::filesystem;
 
 extern SpscQueue<MdPacket> g_mdQueue; // 定义在 MarketData.cpp
 
-// ZeroMQ PUB
-static zmq::context_t context(1);
-static zmq::socket_t publisher(context, zmq::socket_type::pub);
-static bool inited = false;
-
 CTPMdHandler::CTPMdHandler()
+    : m_context(1)
+    , m_publisher(m_context, zmq::socket_type::pub)
+    , inited(false)
 {
     if (!inited)
     {
-        publisher.bind("tcp://127.0.0.1:5555");
+        m_publisher.bind("tcp://127.0.0.1:5555");
         inited = true;
     }
 }
 
 CTPMdHandler::~CTPMdHandler()
 {
-
+    m_publisher.close();
+    m_context.close();
 }
 
 void CTPMdHandler::OnFrontConnected()
@@ -39,7 +38,7 @@ void CTPMdHandler::OnFrontConnected()
     if (inited)
     {
         zmq::message_t msg("MdFrontConnected", strlen("MdFrontConnected"));
-        publisher.send(msg, zmq::send_flags::none);
+        m_publisher.send(msg, zmq::send_flags::none);
     }
 
     spdlog::debug("</OnFrontConnected>");
@@ -88,7 +87,7 @@ void CTPMdHandler::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CT
         if (inited)
         {
             zmq::message_t msg("MdLoginSuccess", strlen("MdLoginSuccess"));
-            publisher.send(msg, zmq::send_flags::none);
+            m_publisher.send(msg, zmq::send_flags::none);
         }
     }
     spdlog::debug("\tnRequestID [{}]", nRequestID);
@@ -402,6 +401,5 @@ void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
 
     ret = m_pApi->SubscribeForQuoteRsp(instrIds.data(), static_cast<int>(instrIds.size()));
     spdlog::info("CTPMdApi::Subscribe 订阅询价，合约数量={}, 返回值={}", instrIds.size(), ret);
-
-
 }
+

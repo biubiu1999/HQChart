@@ -72,13 +72,32 @@ int main()
 
     auto store = create_questdb_store("localhost", "postgresql://admin:quest@127.0.0.1:8812/qdb");
 
-    // 实例化各模块（此处为伪代码，需补充具体实现）
+    // 实例化各模块
     std::shared_ptr<Config> cfg = std::make_shared<Config>();
-    std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>(std::move(store));
     std::shared_ptr<OrderManager> orderManager = std::make_shared<OrderManager>();
     std::shared_ptr<RiskManager> riskManager = std::make_shared<RiskManager>();
-    std::unique_ptr<Strategy> strategy = std::make_unique<Strategy>();
+    std::shared_ptr<Strategy> strategy = std::make_shared<Strategy>();
+    std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>(std::move(store));
 
+    // 互相注入 / 绑定回调
+    strategy->setOrderManager(orderManager);
+    strategy->setRiskManager(riskManager);
+
+    // 当 OrderManager 收到执行回报时，通知 strategy
+    orderManager->setExecutionCallback([strategy](int orderId, const std::string& status) {
+            if (status == "FILLED") {
+                strategy->onOrderFilled(orderId);
+            }
+            else {
+                spdlog::info("Order {} status {}", orderId, status);
+            }
+        });
+
+    marketData->setStrategy(strategy);
+    marketData->setOrderManager(orderManager);
+    marketData->setRiskManager(riskManager);
+
+    // 启动模块
     marketData->start();
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
@@ -89,27 +108,60 @@ int main()
 
     backtest->runBacktest(*strategy);
 
+    // 保持主循环等待 MdFrontConnected/MdLoginSuccess（已有逻辑）
+    zmq::context_t context(1);
+
+    zmq::socket_t sub_md(context, zmq::socket_type::sub);
+    sub_md.connect("tcp://127.0.0.1:5555");
+    sub_md.set(zmq::sockopt::subscribe, "");
+
+    zmq::socket_t sub_td(context, zmq::socket_type::sub);
+    sub_td.connect("tcp://127.0.0.1:5556");
+    sub_td.set(zmq::sockopt::subscribe, "");
+
+    std::vector<zmq::pollitem_t> items = {
+        { sub_md, 0, ZMQ_POLLIN, 0 },
+        { sub_td, 0, ZMQ_POLLIN, 0 }
+    };
+
     while (true)
     {
-        // ZeroMQ SUB
-        zmq::context_t context(1);
-        zmq::socket_t subscriber(context, zmq::socket_type::sub);
-        subscriber.connect("tcp://127.0.0.1:5555");
-        subscriber.set(zmq::sockopt::subscribe, "");
 
-        // 等待MdFrontConnected消息
-        zmq::message_t msg;
-        auto result = subscriber.recv(msg, zmq::recv_flags::none);
-        if (result == 0)
+        zmq::poll(items, std::chrono::milliseconds(100));
+
+        if (items[0].revents & ZMQ_POLLIN)
         {
-            continue;
+            zmq::message_t msg;
+            auto result = sub_md.recv(msg, zmq::recv_flags::none);
+            spdlog::info("[md msg] {}", std::string(static_cast<char*>(msg.data()), msg.size()));
+
+            if (result != 0)
+            {
+                std::string received(static_cast<char*>(msg.data()), msg.size());
+                if (!received.empty())
+                {
+                    engine->HandleMsg(received);
+                }
+            }
         }
 
-        std::string received(static_cast<char*>(msg.data()), msg.size());
-        if (!received.empty())
+        if (items[1].revents & ZMQ_POLLIN)
         {
-            engine->HandleMsg(received);
+            zmq::message_t msg;
+            auto result = sub_td.recv(msg, zmq::recv_flags::none);
+            spdlog::info("[td msg] {}", std::string(static_cast<char*>(msg.data()), msg.size()));
+
+            if (result != 0)
+            {
+                std::string received(static_cast<char*>(msg.data()), msg.size());
+                if (!received.empty())
+                {
+                    engine->HandleMsg(received);
+                }
+            }
         }
+
+        
     }
 
     spdlog::info("----------混沌交易系统结束运行----------");

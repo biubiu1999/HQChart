@@ -1,14 +1,21 @@
 #include "MarketData.h"
 
+#include "Strategy.h"
+#include "OrderManager.h"
+#include "RiskManager.h"
+
 #include <spdlog/spdlog.h>
 #include <chrono>
 
-SpscQueue<MdPacket> g_mdQueue{1<<20};
+SpscQueue<MdPacket> g_mdQueue{ 1 << 20 };
 
 struct MarketData::Impl {
     std::unique_ptr<DataStore> store;
     std::thread th;
     std::atomic<bool> running{ false };
+    std::shared_ptr<Strategy> strategy;
+    std::shared_ptr<OrderManager> orderManager;
+    std::shared_ptr<RiskManager> riskManager;
 };
 
 MarketData::MarketData(std::unique_ptr<DataStore> s)
@@ -18,7 +25,23 @@ MarketData::MarketData(std::unique_ptr<DataStore> s)
 
 MarketData::~MarketData() { stop(); }
 
-void MarketData::start() {
+void MarketData::setStrategy(std::shared_ptr<Strategy> s)
+{
+    pImpl->strategy = s;
+}
+
+void MarketData::setOrderManager(std::shared_ptr<OrderManager> om)
+{
+    pImpl->orderManager = om;
+}
+
+void MarketData::setRiskManager(std::shared_ptr<RiskManager> rm)
+{
+    pImpl->riskManager = rm;
+}
+
+void MarketData::start()
+{
     pImpl->running = true;
     pImpl->store->start();
     pImpl->th = std::thread(&MarketData::worker, this);
@@ -55,9 +78,15 @@ void MarketData::on_depth(const CThostFtdcDepthMarketDataField& d) {
 
     /* 2. 构造 CleanTick */
     FutureTick tick;
-    
+    Transform(d, tick);
+
     /* 3. 落盘 */
     pImpl->store->write(tick);
+
+    /* 4. 调度策略 */
+    if (pImpl->strategy) {
+        pImpl->strategy->onTick(tick.instrument, tick.price);
+    }
 }
 
 // 数据结构转换
@@ -79,12 +108,11 @@ void MarketData::Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& 
     tick.bid_price1 = d.BidPrice1;
     tick.bid_volume1 = d.BidVolume1;
     tick.ask_price1 = d.AskPrice1;
-    tick.bid_price1 = d.BidPrice1;
-
+    tick.ask_volume1 = d.AskVolume1;
 }
 
 // 拼接ns时间戳
 void MarketData::ConcatenateTimeNs(const char* date, const char* time, const char* milsec)
 {
-
+    // 保留：若需从交易所字段拼时间戳，可实现此处
 }

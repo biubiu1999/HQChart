@@ -107,10 +107,35 @@ void QuestDBStore::write_ilp(const FutureTick& tick)
     /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
     qdb_buffer.table(tick.instrument)
         .column("price", tick.price)
+        .column("pre_settle_price", tick.pre_settle_price)
+        .column("pre_close_price", tick.pre_close_price)
+        .column("pre_oi", tick.pre_oi)
+        .column("open_price", tick.open_price)
+        .column("highest_price", tick.highest_price)
+        .column("lowest_price", tick.lowest_price)
         .column("volume", static_cast<int64_t>(tick.volume))
+        .column("turnover", tick.turnover)
         .column("open_interest", tick.open_interest)
-        .column("bid1", tick.bid1)
-        .column("ask1", tick.ask1)
+        .column("bid_price1", tick.bid_price1)
+        .column("bid_volume1", static_cast<int64_t>(tick.bid_volume1))
+        .column("ask_price1", tick.ask_price1)
+        .column("ask_volume1", static_cast<int64_t>(tick.ask_volume1))
+        .column("bid_price2", tick.bid_price2)
+        .column("bid_volume2", static_cast<int64_t>(tick.bid_volume2))
+        .column("ask_price2", tick.ask_price2)
+        .column("ask_volume2", static_cast<int64_t>(tick.ask_volume2))
+        .column("bid_price3", tick.bid_price3)
+        .column("bid_volume3", static_cast<int64_t>(tick.bid_volume3))
+        .column("ask_price3", tick.ask_price3)
+        .column("ask_volume3", static_cast<int64_t>(tick.ask_volume3))
+        .column("bid_price4", tick.bid_price4)
+        .column("bid_volume4", static_cast<int64_t>(tick.bid_volume4))
+        .column("ask_price4", tick.ask_price4)
+        .column("ask_volume4", static_cast<int64_t>(tick.ask_volume4))
+        .column("bid_price5", tick.bid_price5)
+        .column("bid_volume5", static_cast<int64_t>(tick.bid_volume5))
+        .column("ask_price5", tick.ask_price5)
+        .column("ask_volume5", static_cast<int64_t>(tick.ask_volume5))
         .at(questdb::ingress::timestamp_nanos{ tick.ts_ns });
 
     if (qdb_rows_ >= 10000) flush_ilp();
@@ -138,12 +163,17 @@ void QuestDBStore::flush_ilp()
 void QuestDBStore::write_pg(const FutureTick& tick)
 {
     pg_tx_->exec_params(
-        "INSERT INTO tick(ts_ns,instrument,price,volume,open_interest,bid1,ask1) "
-        "VALUES ($1,$2,$3,$4,$5,$6,$7)",
-        static_cast<long long>(tick.ts_ns),
-        tick.instrument, tick.price,
-        static_cast<long long>(tick.volume),
-        tick.open_interest, tick.bid1, tick.ask1
+        "INSERT INTO $1(ts_ns,price,volume,open_interest,bid1,ask1) "
+        "VALUES ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)",
+        tick.instrument,
+        static_cast<long long>(tick.ts_ns), tick.price,tick.pre_settle_price,tick.pre_close_price,
+        tick.pre_oi,tick.open_price,tick.highest_price, tick.lowest_price,
+        static_cast<long long>(tick.volume), static_cast<long long>(tick.turnover),tick.open_interest,
+        tick.bid_price1, tick.bid_volume1, tick.ask_price1, tick.ask_volume1,
+        tick.bid_price2, tick.bid_volume2, tick.ask_price2, tick.ask_volume2,
+        tick.bid_price3, tick.bid_volume3, tick.ask_price3, tick.ask_volume3,
+        tick.bid_price4, tick.bid_volume4, tick.ask_price4, tick.ask_volume4,
+        tick.bid_price5, tick.bid_volume5, tick.ask_price5, tick.ask_volume5
     );
 
     ++pg_rows_;
@@ -176,41 +206,80 @@ void QuestDBStore::flush_pg()
     pg_rows_ = 0;
 }
 
-/* -------------------- 读接口 -------------------- */
+// -------------------------- 实现 --------------------------
 std::vector<FutureTick>
 QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns)
 {
     std::vector<FutureTick> out;
-    if (!pg_conn_) return out;
+    if (!pg_conn_ || !pg_conn_->is_open())
+        return out;
 
-    try {
+    try
+    {
         pqxx::work tx(*pg_conn_);
-        auto sql = std::format(
-            "SELECT ts,price,volume,open_interest,bid1,ask1 "
+
+        // 22 个字段一次拉齐，顺序与 FutureTick 成员保持一致
+        const std::string sql = std::format(
+            "SELECT ts, instrument, price, pre_settle_price, pre_close_price, "
+            "       pre_oi, open_price, highest_price, lowest_price, "
+            "       volume, turnover, open_interest, "
+            "       bid1,  bid_vol1, ask1,  ask_vol1, "
+            "       bid2,  bid_vol2, ask2,  ask_vol2, "
+            "       bid3,  bid_vol3, ask3,  ask_vol3, "
+            "       bid4,  bid_vol4, ask4,  ask_vol4, "
+            "       bid5,  bid_vol5, ask5,  ask_vol5 "
             "FROM tick "
             "WHERE instrument = {} "
             "  AND ts >= $1 "
             "  AND ts <  $2 "
-            "ORDER BY ts;",
-            tx.quote(instrument));          // 防注入
+            "ORDER BY ts ASC",
+            tx.quote(instrument));   // 防注入
 
         auto res = tx.exec_params(sql, start_ns, end_ns);
+
+        out.reserve(res.size());     // 提前分配
         for (const auto& row : res)
         {
             FutureTick t;
-            t.ts_ns = row["ts_ns"].as<long long>();  // 或 row[0].as<long long>()
-            t.instrument = instrument;
-            t.price = row[1].as<double>();
-            t.volume = row[2].as<int64_t>();
-            t.open_interest = row[3].as<double>();
-            t.bid1 = row[4].as<double>();
-            t.ask1 = row[5].as<double>();
+            t.ts_ns = row[0].as<int64_t>();
+            t.instrument = row[1].as<std::string>();
+            t.price = row[2].as<double>();
+            t.pre_settle_price = row[3].as<double>();
+            t.pre_close_price = row[4].as<double>();
+            t.pre_oi = row[5].as<double>();
+            t.open_price = row[6].as<double>(0.0);   // NULL->0
+            t.highest_price = row[7].as<double>(0.0);
+            t.lowest_price = row[8].as<double>(0.0);
+            t.volume = row[9].as<int64_t>();
+            t.turnover = row[10].as<int64_t>();
+            t.open_interest = row[11].as<double>();
+            t.bid_price1 = row[12].as<double>();
+            t.bid_volume1 = row[13].as<int>();
+            t.ask_price1 = row[14].as<double>();
+            t.ask_volume1 = row[15].as<int>();
+            t.bid_price2 = row[16].as<double>();
+            t.bid_volume2 = row[17].as<int>();
+            t.ask_price2 = row[18].as<double>();
+            t.ask_volume2 = row[19].as<int>();
+            t.bid_price3 = row[20].as<double>();
+            t.bid_volume3 = row[21].as<int>();
+            t.ask_price3 = row[22].as<double>();
+            t.ask_volume3 = row[23].as<int>();
+            t.bid_price4 = row[24].as<double>();
+            t.bid_volume4 = row[25].as<int>();
+            t.ask_price4 = row[26].as<double>();
+            t.ask_volume4 = row[27].as<int>();
+            t.bid_price5 = row[28].as<double>();
+            t.bid_volume5 = row[29].as<int>();
+            t.ask_price5 = row[30].as<double>();
+            t.ask_volume5 = row[31].as<int>();
             out.emplace_back(std::move(t));
         }
+        tx.commit();
     }
-    catch (const std::exception& e) {
-        spdlog::error("read failed: {}", e.what());
+    catch (const std::exception& e)
+    {
+        spdlog::error("QuestDBStore::read failed: {}", e.what());
     }
-
     return out;
 }
