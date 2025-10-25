@@ -82,6 +82,7 @@ public:
     virtual void Subscribe(const std::vector<std::string>& vecInstrId);
 
 private:
-    CThostFtdcMdApi* m_pApi;
+    CThostFtdcMdApi* m_api;
+    CTPMdHandler* m_spi;
     std::shared_ptr<Config> m_pCfg;
 };

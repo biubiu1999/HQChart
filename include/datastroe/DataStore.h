@@ -1,6 +1,7 @@
 // datastore/DataStore.h
 #pragma once
-#include "TickDef.h"
+#include "MarketDataMessage.h"
+
 #include <vector>
 #include <memory>
 

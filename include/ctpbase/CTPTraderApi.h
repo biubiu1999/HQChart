@@ -2,21 +2,18 @@
 
 #include "ThostFtdcTraderApi.h"
 
-#include "Config.h"
-
-#include <zmq.hpp>
-
 #include <memory>
 #include <string>
 #include <vector>
 #include <functional>
 
 
-class CTPTradeHandler : public CThostFtdcTraderSpi
+class CTPTraderHandlerPrivate;
+class CTPTraderHandler : public CThostFtdcTraderSpi
 {
 public:
-    CTPTradeHandler();
-    ~CTPTradeHandler();
+    CTPTraderHandler();
+    ~CTPTraderHandler();
 
     ///当客户端与交易后台建立起通信连接时（还未登录前），该方法被调用。
     virtual void OnFrontConnected()override;
@@ -452,12 +449,11 @@ public:
     virtual void OnRspQrySPMMProductParam(CThostFtdcSPMMProductParamField *pSPMMProductParam, CThostFtdcRspInfoField *pRspInfo, int nRequestID, bool bIsLast) override;
 
 private:
-    zmq::context_t m_context;
-    zmq::socket_t m_publisher;
-    bool inited;
+    CTPTraderHandlerPrivate* d;
 };
 
 
+class Config;
 class CTPTraderApi
 {
 public:
@@ -466,12 +462,27 @@ public:
 
     void Init();
     void SetConfig(const std::shared_ptr<Config>& cfg);
+    void Authenticate();
     void Login();
     void Logout();
-    void Authenticate();
+
+    // 常用交易接口
+    int BuyLimit(const std::string& instrument, double price, int volume, const std::string& orderRef);
+    int SellLimit(const std::string& instrument, double price, int volume, const std::string& orderRef);
+    int BuyMarket(const std::string& instrument, int volume, const std::string& orderRef);
+    int SellMarket(const std::string& instrument, int volume, const std::string& orderRef);
+    int CancelOrder(const std::string& instrument, int frontID, int sessionID, const std::string& orderRef);
+
+    void QryOrder();
+    void QryTrade();
+    void QryPosition();
+    void QryAccount();
+    void QryInstrument(const std::string& instrument = "");
+    void QryCommissionRate(const std::string& instrument);
+    void QryMarginRate(const std::string& instrument);
 
 private:
     CThostFtdcTraderApi* m_api;
+    CTPTraderHandler* m_spi;
     std::shared_ptr<Config> m_cfg;
-    std::unique_ptr<CTPTradeHandler> m_handler;
 };

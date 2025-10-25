@@ -314,39 +314,47 @@ CTPMdApi::CTPMdApi(const std::string& flowPath)
     {
         fs::create_directories(flowPath);
     }
-    m_pApi = CThostFtdcMdApi::CreateFtdcMdApi(flowPath.c_str());
-    spdlog::info("CreateFtdcMdApi flowPath={} version={}", flowPath.c_str(), m_pApi->GetApiVersion());
+    m_api = CThostFtdcMdApi::CreateFtdcMdApi(flowPath.c_str());
+
+    m_spi = new CTPMdHandler(); // 保证生命周期
+    m_api->RegisterSpi(m_spi);
+
+    spdlog::info("CreateFtdcMdApi flowPath={} version={}", flowPath.c_str(), m_api->GetApiVersion());
 }
 
 CTPMdApi::~CTPMdApi()
 {
-    if (m_pApi)
+    if (m_api)
     {
-        m_pApi->Release();
-        m_pApi = nullptr;
+        m_api->Release();
+        m_api = nullptr;
+    }
+
+    if (m_spi)
+    {
+        delete m_spi;
+        m_spi = nullptr;
     }
 }
 
 void CTPMdApi::Init()
 {
     // 创建并注册行情回调处理器
-    static CTPMdHandler spi; // 保证生命周期
-    if (m_pApi)
+    if (m_api)
     {
-        m_pApi->RegisterSpi(&spi);
         const auto& port = m_pCfg->GetTrickPort();
         for (auto ip : m_pCfg->GetIPList())
         {
             string addr = "tcp://" + ip + ":" + port;
-            m_pApi->RegisterFront(const_cast<char*>(addr.c_str()));
+            m_api->RegisterFront(const_cast<char*>(addr.c_str()));
         }
         
-        m_pApi->Init();
+        m_api->Init();
         spdlog::info("CTPMdApi::Init 完成注册SPI并初始化API");
     }
     else
     {
-        spdlog::error("CTPMdApi::Init m_pApi为空，无法初始化");
+        spdlog::error("CTPMdApi::Init m_api为空，无法初始化");
     }
 }
 
@@ -357,9 +365,9 @@ void CTPMdApi::SetConfig(const std::shared_ptr<Config>& cfg)
 
 void CTPMdApi::Login()
 {
-    if (!m_pApi)
+    if (!m_api)
     {
-        spdlog::error("CTPMdApi::Login m_pApi为空，无法登录");
+        spdlog::error("CTPMdApi::Login m_api为空，无法登录");
         return;
     }
 
@@ -370,16 +378,16 @@ void CTPMdApi::Login()
     strncpy(reqLogin.Password, m_pCfg->GetPassword().c_str(), sizeof(reqLogin.Password) - 1);
 
     int reqId = 1; // 可自定义递增
-    int ret = m_pApi->ReqUserLogin(&reqLogin, reqId);
+    int ret = m_api->ReqUserLogin(&reqLogin, reqId);
     spdlog::info("CTPMdApi::Login 发起登录请求，BrokerID={}, UserID={}, 返回值={}", reqLogin.BrokerID, reqLogin.UserID, ret);
 }
 
 void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
 {
-    spdlog::debug("trading date:{}", m_pApi->GetTradingDay());
-    if (!m_pApi)
+    spdlog::debug("trading date:{}", m_api->GetTradingDay());
+    if (!m_api)
     {
-        spdlog::error("CTPMdApi::Subscribe m_pApi为空，无法订阅行情");
+        spdlog::error("CTPMdApi::Subscribe m_api为空，无法订阅行情");
         return;
     }
 
@@ -396,10 +404,10 @@ void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
         instrIds.push_back(const_cast<char*>(id.c_str()));
     }
 
-    int ret = m_pApi->SubscribeMarketData(instrIds.data(), static_cast<int>(instrIds.size()));
+    int ret = m_api->SubscribeMarketData(instrIds.data(), static_cast<int>(instrIds.size()));
     spdlog::info("CTPMdApi::Subscribe 订阅行情，合约数量={}, 返回值={}", instrIds.size(), ret);
 
-    ret = m_pApi->SubscribeForQuoteRsp(instrIds.data(), static_cast<int>(instrIds.size()));
+    ret = m_api->SubscribeForQuoteRsp(instrIds.data(), static_cast<int>(instrIds.size()));
     spdlog::info("CTPMdApi::Subscribe 订阅询价，合约数量={}, 返回值={}", instrIds.size(), ret);
 }
 

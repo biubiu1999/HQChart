@@ -96,19 +96,17 @@ int main()
     marketData->setStrategy(strategy);
     marketData->setOrderManager(orderManager);
     marketData->setRiskManager(riskManager);
-
     // 启动模块
     marketData->start();
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
     engine->setConfig(cfg);
-    engine->start();
 
     std::unique_ptr<BacktestEngine> backtest = std::make_unique<BacktestEngine>();
 
     backtest->runBacktest(*strategy);
 
-    // 保持主循环等待 MdFrontConnected/MdLoginSuccess（已有逻辑）
+    // 消息循环，接收行情和交易消息
     zmq::context_t context(1);
 
     zmq::socket_t sub_md(context, zmq::socket_type::sub);
@@ -124,44 +122,25 @@ int main()
         { sub_td, 0, ZMQ_POLLIN, 0 }
     };
 
+    engine->start();
+
     while (true)
     {
-
         zmq::poll(items, std::chrono::milliseconds(100));
 
-        if (items[0].revents & ZMQ_POLLIN)
-        {
-            zmq::message_t msg;
-            auto result = sub_md.recv(msg, zmq::recv_flags::none);
-            spdlog::info("[md msg] {}", std::string(static_cast<char*>(msg.data()), msg.size()));
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (!(items[i].revents & ZMQ_POLLIN)) continue;
 
-            if (result != 0)
-            {
-                std::string received(static_cast<char*>(msg.data()), msg.size());
-                if (!received.empty())
-                {
-                    engine->HandleMsg(received);
-                }
-            }
+            zmq::socket_t& sub = (i == 0 ? sub_md : sub_td);
+            zmq::message_t topicMsg, bodyMsg;
+            zmq::recv_result_t r = sub.recv(topicMsg, zmq::recv_flags::none);
+            if (r <= 0) spdlog::warn("收到不完整消息，缺少 topic 部分");
+            r = sub.recv(bodyMsg, zmq::recv_flags::none);
+            if (r <= 0) spdlog::warn("收到不完整消息，缺少 body 部分");
+
+            // 整包交给引擎（topic + body）
+            engine->HandleMsg(static_cast<char*>(topicMsg.data()), topicMsg.size(), static_cast<char*>(bodyMsg.data()), bodyMsg.size());
         }
-
-        if (items[1].revents & ZMQ_POLLIN)
-        {
-            zmq::message_t msg;
-            auto result = sub_td.recv(msg, zmq::recv_flags::none);
-            spdlog::info("[td msg] {}", std::string(static_cast<char*>(msg.data()), msg.size()));
-
-            if (result != 0)
-            {
-                std::string received(static_cast<char*>(msg.data()), msg.size());
-                if (!received.empty())
-                {
-                    engine->HandleMsg(received);
-                }
-            }
-        }
-
-        
     }
 
     spdlog::info("----------混沌交易系统结束运行----------");
