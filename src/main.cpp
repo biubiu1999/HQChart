@@ -10,15 +10,14 @@
 #include "Config.h"
 #include "DataStore.h"
 
-#include <zmq.hpp>
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/daily_file_sink.h>   // 每日滚动
 #include <spdlog/sinks/rotating_file_sink.h>// 大小滚动
 #include <spdlog/sinks/stdout_color_sinks.h>
+
 #include <filesystem>
 #include <chrono>
-#include <memory>
-#include <iostream>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -101,48 +100,16 @@ int main()
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
     engine->setConfig(cfg);
+    engine->Init();
 
     std::unique_ptr<BacktestEngine> backtest = std::make_unique<BacktestEngine>();
 
     backtest->runBacktest(*strategy);
 
-    // 消息循环，接收行情和交易消息
-    zmq::context_t context(1);
-
-    zmq::socket_t sub_md(context, zmq::socket_type::sub);
-    sub_md.connect("tcp://127.0.0.1:5555");
-    sub_md.set(zmq::sockopt::subscribe, "");
-
-    zmq::socket_t sub_td(context, zmq::socket_type::sub);
-    sub_td.connect("tcp://127.0.0.1:5556");
-    sub_td.set(zmq::sockopt::subscribe, "");
-
-    std::vector<zmq::pollitem_t> items = {
-        { sub_md, 0, ZMQ_POLLIN, 0 },
-        { sub_td, 0, ZMQ_POLLIN, 0 }
-    };
-
     engine->start();
-
-    while (true)
-    {
-        zmq::poll(items, std::chrono::milliseconds(100));
-
-        for (std::size_t i = 0; i < items.size(); ++i) {
-            if (!(items[i].revents & ZMQ_POLLIN)) continue;
-
-            zmq::socket_t& sub = (i == 0 ? sub_md : sub_td);
-            zmq::message_t topicMsg, bodyMsg;
-            zmq::recv_result_t r = sub.recv(topicMsg, zmq::recv_flags::none);
-            if (r <= 0) spdlog::warn("收到不完整消息，缺少 topic 部分");
-            r = sub.recv(bodyMsg, zmq::recv_flags::none);
-            if (r <= 0) spdlog::warn("收到不完整消息，缺少 body 部分");
-
-            // 整包交给引擎（topic + body）
-            engine->HandleMsg(static_cast<char*>(topicMsg.data()), topicMsg.size(), static_cast<char*>(bodyMsg.data()), bodyMsg.size());
-        }
-    }
+    engine->Join();
 
     spdlog::info("----------混沌交易系统结束运行----------");
     return 0;
 }
+

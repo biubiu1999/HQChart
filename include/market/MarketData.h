@@ -32,7 +32,7 @@ private:
     // 转换数据结构
     void Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick);
     // 拼接ns时间戳
-    void ConcatenateTimeNs(const char* date, const char* time, const char* milsec);
+    int64_t ConcatenateTimeNs(const char* date, const char* time, const int milsec);
 
     struct Impl;
     std::unique_ptr<Impl> pImpl;

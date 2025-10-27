@@ -6,6 +6,9 @@
 
 #include <spdlog/spdlog.h>
 #include <chrono>
+#include <cstdint>
+#include <ctime>
+
 
 SpscQueue<MdPacket> g_mdQueue{ 1 << 20 };
 
@@ -92,8 +95,7 @@ void MarketData::on_depth(const CThostFtdcDepthMarketDataField& d) {
 // 数据结构转换
 void MarketData::Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick)
 {
-    tick.ts_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count();
+    tick.ts_ns = ConcatenateTimeNs(d.ActionDay, d.UpdateTime, d.UpdateMillisec);
     tick.instrument = d.InstrumentID;
     tick.price = d.LastPrice;
     tick.pre_settle_price = d.PreSettlementPrice;   // 昨日结算价
@@ -111,8 +113,36 @@ void MarketData::Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& 
     tick.ask_volume1 = d.AskVolume1;
 }
 
+// 工具：把 BCD 格式的日期/时间转 int
+inline int bcd2int(const char* s, int len) {
+    int val = 0;
+    for (int i = 0; i < len; ++i) val = val * 10 + (s[i] - '0');
+    return val;
+}
+
 // 拼接ns时间戳
-void MarketData::ConcatenateTimeNs(const char* date, const char* time, const char* milsec)
+// 主函数：输入一定为合法长度，date="20251024" time="22:30:05" milsec="500"
+int64_t MarketData::ConcatenateTimeNs(const char* date,const char* time,const int milsec)
 {
-    // 保留：若需从交易所字段拼时间戳，可实现此处
+    /* 1. 解析年月日 */
+    int y = bcd2int(date + 0, 4);
+    int m = bcd2int(date + 4, 2);
+    int d = bcd2int(date + 6, 2);
+
+    /* 2. 解析时分秒 */
+    int hh = bcd2int(time + 0, 2);
+    int mm = bcd2int(time + 3, 2);
+    int ss = bcd2int(time + 6, 2);
+
+    /* 4. 秒级时间戳（东八区）*/
+    static const int daysUntilMonth[13] = { 0,31,59,90,120,151,181,212,243,273,304,334,365 };
+    int yAdj = y - 1970;
+    int leapDays = yAdj / 4 - yAdj / 100 + yAdj / 400;
+    int monthDays = daysUntilMonth[m - 1] + (m > 2 && (y % 4 == 0 && y % 100 != 0 || y % 400 == 0));
+    int dayOffset = yAdj * 365 + leapDays + monthDays + (d - 1);
+
+    int64_t sec = (dayOffset * 24LL + hh) * 3600LL + mm * 60LL + ss - 8 * 3600; // 转 UTC
+
+    /* 5. 组合纳秒 */
+    return sec * 1'000'000'000LL + milsec;
 }

@@ -7,16 +7,13 @@
 
 #include <spdlog/spdlog.h>
 #include <zmq.hpp>
+
 #include <string>
 
 using namespace std;
 
-namespace {
-    // 全局用于向 OrderManager 转发执行回报的 PUB（OrderManager 通过 sub 订阅此地址）
-    zmq::context_t g_report_ctx(1);
-    zmq::socket_t g_report_pub{ g_report_ctx, zmq::socket_type::pub };
-    bool g_report_inited = false;
-
+namespace
+{
     // 简单辅助：把 C 风格字符串安全转换为 string
     inline string safe_str(const char* s) {
         return s ? string(s) : string();
@@ -54,6 +51,10 @@ public:
     void OnQryCommission(const char* msg, const size_t msgLen);
     void OnQryMargin(const char* msg, const size_t msgLen);
 
+    void HandleMsg(const char* topic, size_t topicLen, const char* body, size_t bodyLen);
+    void WorkThread();
+    void stop();
+
 public:
     shared_ptr<CTPMdApi> m_MdApi;
     shared_ptr<CTPTraderApi> m_TraderApi;
@@ -61,6 +62,19 @@ public:
     shared_ptr<Config> m_cfg; 
     shared_ptr<MarketData> m_marketData;
     shared_ptr<OrderManager> m_orderManager;
+
+    zmq::context_t m_ctx;
+    zmq::socket_t m_sock;
+    ZmqPush m_pusher;
+
+    // 消息循环，接收行情和交易消息
+    zmq::context_t m_ctx_pull;
+
+    zmq::socket_t m_sock_md;
+    zmq::socket_t m_sock_td;
+
+    std::thread m_thread;
+    std::atomic<bool> m_running;
 };
 
 TradeEnginePrivate::TradeEnginePrivate()
@@ -69,22 +83,29 @@ TradeEnginePrivate::TradeEnginePrivate()
     , m_cfg(nullptr)
     , m_marketData(nullptr)
     , m_orderManager(nullptr)
+    , m_ctx(1)
+    , m_sock(m_ctx, zmq::socket_type::push)
+    , m_pusher(m_sock)
+    , m_ctx_pull(1)
+    , m_sock_md(m_ctx_pull, zmq::socket_type::pull)
+    , m_sock_td(m_ctx_pull, zmq::socket_type::pull)
+    , m_running(false)
 {
-    // 初始化 report pub 一次性绑定
-    if (!g_report_inited) {
-        try {
-            g_report_pub.bind("tcp://127.0.0.1:5561");
-            g_report_inited = true;
-            spdlog::info("TradeEngine report publisher bind tcp://127.0.0.1:5561");
-        }
-        catch (const std::exception& e) {
-            spdlog::error("TradeEngine init report publisher failed: {}", e.what());
-        }
-    }
+    zmq_connect(m_sock, "tcp://127.0.0.1:5561");
+
+    m_sock_md.bind("tcp://127.0.0.1:5555");
+    m_sock_td.bind("tcp://127.0.0.1:5556");
+
+    // 匿名 lambda 捕获 this 并调用成员函数
+    m_thread = std::thread([this] { WorkThread(); });
 }
 
 TradeEnginePrivate::~TradeEnginePrivate()
 {
+    if (m_sock) zmq_close(m_sock);
+    if (m_ctx) m_ctx.close();
+
+    stop();
 }
 
 void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
@@ -95,14 +116,14 @@ void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
     {
         if (msgLen != sizeof("MdFrontConnected") - 1) spdlog::warn("收到行情前置连接成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::HandleMsg 收到行情前置连接成功消息，开始登录行情服务器");
+        spdlog::info("TradeEngine::OnText 收到行情前置连接成功消息，开始登录行情服务器");
         m_MdApi->Login();
     }
     else if (v == "MdLoginSuccess")
     {
         if (msgLen != sizeof("MdLoginSuccess") - 1) spdlog::warn("收到行情登录成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::HandleMsg 收到行情登录成功消息，开始订阅行情");
+        spdlog::info("TradeEngine::OnText 收到行情登录成功消息，开始订阅行情");
         vector<string> instruments = { "au2512", "i2601", "SA601", "IF2512","sc2512" };
         m_MdApi->Subscribe(instruments);
     }
@@ -110,21 +131,21 @@ void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
     {
         if (msgLen != sizeof("TraderConnected") - 1) spdlog::warn("收到交易前置连接成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::HandleMsg 收到交易前置连接成功消息，开始认证");
+        spdlog::info("TradeEngine::OnText 收到交易前置连接成功消息，开始认证");
         m_TraderApi->Authenticate();
     }
     else if (v == "TraderAuthenticated")
     {
         if (msgLen != sizeof("TraderAuthenticated") - 1) spdlog::warn("收到认证成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::HandleMsg 收到认证成功消息，开始登录");
+        spdlog::info("TradeEngine::OnText 收到认证成功消息，开始登录");
         m_TraderApi->Login();
     }
     else if (v == "TraderLogin")
     {
         if (msgLen != sizeof("TraderLogin") - 1) spdlog::warn("收到交易登录成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::HandleMsg 收到交易登录成功消息");
+        spdlog::info("TradeEngine::OnText 收到交易登录成功消息");
     }
     else
     {
@@ -153,8 +174,7 @@ void TradeEnginePrivate::OnRspOrderInsert(const char* msg, const std::size_t msg
     // 将回执转发给 OrderManager（约定 OrderRef 为前端 orderId 字符串）
     try {
         std::string report = "REPORT|" + orderRef + "|INSERTED";
-        zmq::message_t zm(report.data(), report.size());
-        g_report_pub.send(zm, zmq::send_flags::none);
+        m_pusher.send(report);
         spdlog::debug("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
@@ -183,8 +203,7 @@ void TradeEnginePrivate::OnRtnOrder(const char* msg, const std::size_t msgLen)
     // 转发 Order 状态给 OrderManager（OrderRef 需与前端 orderId 对应）
     try {
         std::string report = "REPORT|" + orderRef + "|ORDER_STATUS:" + status;
-        zmq::message_t zm(report.data(), report.size());
-        g_report_pub.send(zm, zmq::send_flags::none);
+        m_pusher.send(report);
         spdlog::debug("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
@@ -213,8 +232,7 @@ void TradeEnginePrivate::OnRtnTrade(const char* msg, const std::size_t msgLen)
     // 成交回报 -> 通知 OrderManager/策略链路
     try {
         std::string report = "REPORT|" + orderRef + "|FILLED";
-        zmq::message_t zm(report.data(), report.size());
-        g_report_pub.send(zm, zmq::send_flags::none);
+        m_pusher.send(report);
         spdlog::debug("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
@@ -328,41 +346,22 @@ void TradeEnginePrivate::OnQryMargin(const char* msg, const std::size_t msgLen)
         to_num_str(ptr->ShortMarginRatioByVolume));
 }
 
-TradeEngine::TradeEngine()
-    : d(new TradeEnginePrivate)
-{
-
-}
-
-void TradeEngine::start()
-{
-    // 启动交易主流程
-    d->m_MdApi->Init();
-    d->m_TraderApi->Init();
-}
-
-void TradeEngine::setConfig(const shared_ptr<Config>& cfg)
-{
-    d->m_cfg = cfg;
-    d->m_MdApi->SetConfig(cfg);
-    d->m_TraderApi->SetConfig(cfg);
-}
-
-void TradeEngine::HandleMsg(const char* topic, size_t topicLen, const char* body, size_t bodyLen)
+// 消息处理函数
+void TradeEnginePrivate::HandleMsg(const char* topic, size_t topicLen, const char* body, size_t bodyLen)
 {
     // 预先定义 topic 到结构体大小映射
     static const unordered_map<string_view, MsgHandler> handlers = {
-        {"text",            [this](auto... args) { d->OnText(args...); }},
-        {"rsporder",        [this](auto... args) { d->OnRspOrderInsert(args...); }},
-        {"rtnorder",        [this](auto... args) { d->OnRtnOrder(args...); }},
-        {"rtntrade",        [this](auto... args) { d->OnRtnTrade(args...); }},
-        {"qryorder",        [this](auto... args) { d->OnQryOrder(args...); }},
-        {"qrytrade",        [this](auto... args) { d->OnQryTrade(args...); }},
-        {"qrypos",          [this](auto... args) { d->OnQryPos(args...); }},
-        {"qryaccount",      [this](auto... args) { d->OnQryAccount(args...); }},
-        {"qryinstrument",   [this](auto... args) { d->OnQryInstrument(args...); }},
-        {"qrycommission",   [this](auto... args) { d->OnQryCommission(args...); }},
-        {"qrymargin",       [this](auto... args) { d->OnQryMargin(args...); }}
+        {"text",            [this](auto... args) { OnText(args...); }},
+        {"rsporder",        [this](auto... args) { OnRspOrderInsert(args...); }},
+        {"rtnorder",        [this](auto... args) { OnRtnOrder(args...); }},
+        {"rtntrade",        [this](auto... args) { OnRtnTrade(args...); }},
+        {"qryorder",        [this](auto... args) { OnQryOrder(args...); }},
+        {"qrytrade",        [this](auto... args) { OnQryTrade(args...); }},
+        {"qrypos",          [this](auto... args) { OnQryPos(args...); }},
+        {"qryaccount",      [this](auto... args) { OnQryAccount(args...); }},
+        {"qryinstrument",   [this](auto... args) { OnQryInstrument(args...); }},
+        {"qrycommission",   [this](auto... args) { OnQryCommission(args...); }},
+        {"qrymargin",       [this](auto... args) { OnQryMargin(args...); }}
     };
 
     // 这里再按 topic 分发、强转结构体
@@ -371,4 +370,86 @@ void TradeEngine::HandleMsg(const char* topic, size_t topicLen, const char* body
         it->second(body, bodyLen);          // 正确传参
     else
         spdlog::warn("unknown topic: {}", name);
+}
+
+// 工作循环
+void TradeEnginePrivate::WorkThread()
+{
+    std::vector<zmq::pollitem_t> items = {
+        { m_sock_md, 0, ZMQ_POLLIN, 0 },
+        { m_sock_td, 0, ZMQ_POLLIN, 0 } };
+
+    while (true)
+    {
+        if (!m_running)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            continue;
+        }
+
+        zmq::poll(items, std::chrono::milliseconds(100));
+
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (!(items[i].revents & ZMQ_POLLIN)) continue;
+
+            zmq::socket_t& sub = (i == 0 ? m_sock_md : m_sock_td);
+            zmq::message_t topicMsg, bodyMsg;
+            zmq::recv_result_t r = sub.recv(topicMsg, zmq::recv_flags::none);
+            if (r <= 0) spdlog::warn("收到不完整消息，缺少 topic 部分");
+            r = sub.recv(bodyMsg, zmq::recv_flags::none);
+            if (r <= 0) spdlog::warn("收到不完整消息，缺少 body 部分");
+
+            // 整包交给引擎（topic + body）
+            HandleMsg(static_cast<char*>(topicMsg.data()), topicMsg.size(), static_cast<char*>(bodyMsg.data()), bodyMsg.size());
+        }
+    }
+}
+
+void TradeEnginePrivate::stop()
+{
+    m_running = false;
+    if (m_thread.joinable()) m_thread.join();
+}
+
+
+TradeEngine::TradeEngine()
+    : d(new TradeEnginePrivate)
+{
+
+}
+
+TradeEngine:: ~TradeEngine()
+{
+    if (d->m_thread.joinable()) d->m_thread.join();
+    delete d;
+}
+
+
+void TradeEngine::setConfig(const shared_ptr<Config>& cfg)
+{
+    d->m_cfg = cfg;
+    d->m_MdApi->SetConfig(cfg);
+    d->m_TraderApi->SetConfig(cfg);
+}
+
+void TradeEngine::Init()
+{
+    d->m_MdApi->Init();
+    d->m_TraderApi->Init();
+}
+
+// 启动主循环
+void TradeEngine::start()
+{
+    d->m_running = true;
+}
+
+void TradeEngine::stop()
+{
+    d->stop();
+}
+
+void TradeEngine::Join()
+{
+    if (d->m_thread.joinable()) d->m_thread.join();
 }

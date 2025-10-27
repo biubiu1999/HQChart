@@ -20,40 +20,46 @@ struct alignas(64) MdPacket
     CThostFtdcDepthMarketDataField data{};
 };
 
-// 原始结构体零拷贝
+// 零拷贝 buffer
 template<typename T>
 struct RawHolder {
-    // 只保证能按字节复制即可，不再限制算术
     static_assert(std::is_trivially_copyable_v<T>,
         "RawHolder: T must be trivially copyable");
     inline static thread_local std::array<std::byte, sizeof(T)> tl_buf;
 };
 
-// 统一入口
-class ZmqPush {
-    zmq::socket_t& pub_;
+// PUSH 模式发送端
+class ZmqPush
+{
+    zmq::socket_t& m_push;          // 外部传入，单线程使用
 public:
-    explicit ZmqPush(zmq::socket_t& s) : pub_(s) {}
+    explicit ZmqPush(zmq::socket_t& s) : m_push(s) {}
 
-    // 1. 结构体版本（零拷贝）
+    // 1. 结构体版本：调用者指定 topic + 零拷贝 Body
     template<typename T>
     void send(std::string_view topic, const T& obj)
     {
         auto& buf = RawHolder<T>::tl_buf;
         std::memcpy(buf.data(), &obj, sizeof(T));
+
         zmq::message_t topic_msg(topic.data(), topic.size());
         zmq::message_t body(buf.data(), sizeof(T),
             [](void*, void*) {}, nullptr);
-        pub_.send(topic_msg, zmq::send_flags::sndmore);
-        pub_.send(body, zmq::send_flags::none);
+
+        m_push.send(topic_msg, zmq::send_flags::sndmore);
+        m_push.send(body, zmq::send_flags::none);
     }
 
-    // 2. 纯文本版本（直接发）
-    void send(std::string_view topic, std::string_view text) {
-        zmq::message_t topic_msg(topic.data(), topic.size());
+    // 2. 纯文本版本：固定 topic="text"
+    void send(std::string_view text)
+    {
+        constexpr std::string_view kTopic = "text";
+
+        zmq::message_t topic_msg(kTopic.data(), kTopic.size());
         zmq::message_t text_msg(text.data(), text.size());
-        pub_.send(topic_msg, zmq::send_flags::sndmore);
-        pub_.send(text_msg, zmq::send_flags::none);
+
+        m_push.send(topic_msg, zmq::send_flags::sndmore);
+        m_push.send(text_msg, zmq::send_flags::none);
     }
 };
 

@@ -13,34 +13,49 @@ namespace fs = std::filesystem;
 
 extern SpscQueue<MdPacket> g_mdQueue; // 定义在 MarketData.cpp
 
-CTPMdHandler::CTPMdHandler()
-    : m_context(1)
-    , m_publisher(m_context, zmq::socket_type::pub)
-    , inited(false)
+class CTPMdHandlerPrivate
 {
-    if (!inited)
-    {
-        m_publisher.bind("tcp://127.0.0.1:5555");
-        inited = true;
-    }
+public:
+    CTPMdHandlerPrivate();
+    ~CTPMdHandlerPrivate();
+
+public:
+    // zmq define
+    zmq::context_t m_ctx;
+    zmq::socket_t m_sock;
+    ZmqPush m_pusher;
+};
+
+CTPMdHandlerPrivate::CTPMdHandlerPrivate()
+    : m_ctx(1)
+    , m_sock(m_ctx, zmq::socket_type::push)
+    , m_pusher(m_sock)
+{
+    zmq_connect(m_sock, "tcp://127.0.0.1:5555");
+    spdlog::info("CTPMdHandler connect 5555 port.");
+}
+
+CTPMdHandlerPrivate::~CTPMdHandlerPrivate()
+{
+    if (m_sock) zmq_close(m_sock);
+    if (m_ctx) m_ctx.close();
+}
+
+CTPMdHandler::CTPMdHandler()
+    : d(new CTPMdHandlerPrivate())
+{
+
 }
 
 CTPMdHandler::~CTPMdHandler()
 {
-    m_publisher.close();
-    m_context.close();
+
 }
 
 void CTPMdHandler::OnFrontConnected()
 {
     spdlog::debug("<OnFrontConnected>");
-
-    if (inited)
-    {
-        zmq::message_t msg("MdFrontConnected", strlen("MdFrontConnected"));
-        m_publisher.send(msg, zmq::send_flags::none);
-    }
-
+    d->m_pusher.send("MdFrontConnected");
     spdlog::debug("</OnFrontConnected>");
 };
 
@@ -81,14 +96,8 @@ void CTPMdHandler::OnRspUserLogin(CThostFtdcRspUserLoginField* pRspUserLogin, CT
     }
     if (pRspInfo)
     {
-        spdlog::debug("\tErrorMsg [{}]", pRspInfo->ErrorMsg);
-        spdlog::debug("\tErrorID [{}]", pRspInfo->ErrorID);
-
-        if (inited)
-        {
-            zmq::message_t msg("MdLoginSuccess", strlen("MdLoginSuccess"));
-            m_publisher.send(msg, zmq::send_flags::none);
-        }
+        spdlog::debug("\tErrorMsg [{}] ErrorID [{}]", pRspInfo->ErrorMsg, pRspInfo->ErrorID);
+        d->m_pusher.send("MdLoginSuccess");
     }
     spdlog::debug("\tnRequestID [{}]", nRequestID);
     spdlog::debug("\tbIsLast [{}]", bIsLast);
@@ -410,4 +419,3 @@ void CTPMdApi::Subscribe(const std::vector<std::string>& vecInstrId)
     ret = m_api->SubscribeForQuoteRsp(instrIds.data(), static_cast<int>(instrIds.size()));
     spdlog::info("CTPMdApi::Subscribe 订阅询价，合约数量={}, 返回值={}", instrIds.size(), ret);
 }
-

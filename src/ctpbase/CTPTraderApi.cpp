@@ -15,38 +15,26 @@ class CTPTraderHandlerPrivate
 public:
     CTPTraderHandlerPrivate();
     ~CTPTraderHandlerPrivate();
-    void Send(const std::string_view& msg);
 
 public:
-    zmq::context_t m_context;
-    zmq::socket_t m_publisher;
+    zmq::context_t m_ctx;
+    zmq::socket_t m_sock;
     ZmqPush m_pusher;
-    bool m_inited;
 };
 
 CTPTraderHandlerPrivate::CTPTraderHandlerPrivate()
-    : m_context(1)
-    , m_publisher(m_context, zmq::socket_type::pub)
-    , m_pusher(m_publisher)
-    , m_inited(false)
+    : m_ctx(1)
+    , m_sock(m_ctx, ZMQ_PUSH)
+    , m_pusher(m_sock)
 {
-    if (!m_inited)
-    {
-        m_publisher.bind("tcp://127.0.0.1:5556");
-        m_inited = true;
-    }
+    zmq_connect(m_sock, "tcp://127.0.0.1:5556");
+    spdlog::info("CTPTraderHandler connect 5556 port.");
 }
 
 CTPTraderHandlerPrivate::~CTPTraderHandlerPrivate()
 {
-    m_publisher.close();
-    m_context.close();
-}
-
-void CTPTraderHandlerPrivate::Send(const std::string_view& msg)
-{
-    if (!m_inited) return;
-    m_pusher.send("text", msg);
+    if (m_sock) zmq_close(m_sock);
+    if (m_ctx) m_ctx.close();
 }
 
 //==================== CTPTraderHandler ====================
@@ -65,7 +53,7 @@ void CTPTraderHandler::OnFrontConnected()
 {
     spdlog::debug("[CTPTraderHandler] OnFrontConnected");
 
-    d->Send("TraderConnected");
+    d->m_pusher.send("TraderConnected");
 
     spdlog::debug("</OnFrontConnected>");
 }
@@ -114,7 +102,7 @@ void CTPTraderHandler::OnRspAuthenticate( CThostFtdcRspAuthenticateField* pRspAu
     else
     {
         spdlog::info("[CTPTraderHandler] Authenticate success");
-        d->Send("TraderAuthenticated");
+        d->m_pusher.send("TraderAuthenticated");
     }
 }
 
@@ -133,7 +121,7 @@ void CTPTraderHandler::OnRspUserLogin( CThostFtdcRspUserLoginField* pRspLogin,
             pRspLogin->UserID,
             pRspLogin->SessionID);
 
-        d->Send("TraderLogin");
+        d->m_pusher.send("TraderLogin");
     }
 }
 
@@ -187,7 +175,7 @@ void CTPTraderHandler::OnRspOrderInsert(CThostFtdcInputOrderField* pInputOrder, 
     }
 
     if (!pInputOrder) return;
-    if(d->m_inited) d->m_pusher.send("rsporder", *pInputOrder);
+    d->m_pusher.send("rsporder", *pInputOrder);
 }
 
 ///预埋单录入请求响应
@@ -275,7 +263,7 @@ void CTPTraderHandler::OnRspQryOrder(CThostFtdcOrderField* pOrder, CThostFtdcRsp
 {
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (!pOrder) return;
-    if(d->m_inited) d->m_pusher.send("qryorder", *pOrder);
+    d->m_pusher.send("qryorder", *pOrder);
 }
 
 ///请求查询成交响应
@@ -283,7 +271,7 @@ void CTPTraderHandler::OnRspQryTrade(CThostFtdcTradeField* pTrade, CThostFtdcRsp
 {
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (!pTrade) return;
-    if(d->m_inited) d->m_pusher.send("qrytrade", *pTrade);
+    d->m_pusher.send("qrytrade", *pTrade);
 }
 
 ///请求查询投资者持仓响应
@@ -291,7 +279,7 @@ void CTPTraderHandler::OnRspQryInvestorPosition(CThostFtdcInvestorPositionField*
 {
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (!pInvestorPosition) return;
-    if(d->m_inited) d->m_pusher.send("qrypos", *pInvestorPosition);
+    d->m_pusher.send("qrypos", *pInvestorPosition);
 }
 
 ///请求查询资金账户响应
@@ -299,7 +287,7 @@ void CTPTraderHandler::OnRspQryTradingAccount(CThostFtdcTradingAccountField* pTr
 {
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (!pTradingAccount) return;
-    if(d->m_inited) d->m_pusher.send("qryaccount", *pTradingAccount);
+    d->m_pusher.send("qryaccount", *pTradingAccount);
 }
 
 ///请求查询投资者响应
@@ -318,7 +306,7 @@ void CTPTraderHandler::OnRspQryInstrumentMarginRate(CThostFtdcInstrumentMarginRa
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (bIsLast) { /* 可选 */ }
     if (!pInstrumentMarginRate) return;
-    if(d->m_inited) d->m_pusher.send("qrymargin", *pInstrumentMarginRate);
+    d->m_pusher.send("qrymargin", *pInstrumentMarginRate);
 }
 
 ///请求查询合约手续费率响应
@@ -327,7 +315,7 @@ void CTPTraderHandler::OnRspQryInstrumentCommissionRate(CThostFtdcInstrumentComm
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (bIsLast) { /* 可选 */ }
     if (!pInstrumentCommissionRate) return;
-    if (d->m_inited) d->m_pusher.send("qrycommission", *pInstrumentCommissionRate);
+    d->m_pusher.send("qrycommission", *pInstrumentCommissionRate);
     
 }
 
@@ -347,7 +335,7 @@ void CTPTraderHandler::OnRspQryInstrument(CThostFtdcInstrumentField* pInstrument
     if (pRspInfo && pRspInfo->ErrorID != 0) return;
     if (bIsLast) { /* 可选：发一个空包标记结束 */ }
     if (!pInstrument) return;
-    if(d->m_inited) d->m_pusher.send("qryinstrument", *pInstrument);
+    d->m_pusher.send("qryinstrument", *pInstrument);
 }
 
 ///请求查询行情响应
@@ -537,14 +525,14 @@ void CTPTraderHandler::OnRtnOrder(CThostFtdcOrderField* pOrder)
     spdlog::debug("[CTPTraderHandler] OnRtnOrder:");
     if (!pOrder) return;
 
-    if(d->m_inited) d->m_pusher.send("rtnorder", *pOrder);
+    d->m_pusher.send("rtnorder", *pOrder);
 }
 
 ///成交通知
 void CTPTraderHandler::OnRtnTrade(CThostFtdcTradeField* pTrade)
 {
     if (!pTrade) return;
-    if(d->m_inited) d->m_pusher.send("rtntrade", *pTrade);
+    d->m_pusher.send("rtntrade", *pTrade);
 }
 
 ///报单录入错误回报

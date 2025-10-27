@@ -9,6 +9,7 @@
 #include <memory>
 #include <zmq.hpp>
 
+class CTPMdHandlerPrivate;
 class CTPMdHandler : public CThostFtdcMdSpi
 {
 public:
@@ -63,10 +64,7 @@ public:
     virtual void OnRtnForQuoteRsp(CThostFtdcForQuoteRspField* pForQuoteRsp) override;
 
 private:
-    // ZeroMQ PUB
-    zmq::context_t m_context;
-    zmq::socket_t m_publisher;
-    bool inited;
+    CTPMdHandlerPrivate* d;
 };
 
 
