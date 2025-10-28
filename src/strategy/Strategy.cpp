@@ -53,11 +53,11 @@ void Strategy::onTick(const std::string& instrument, double price)
 
             // 风控检查
             if (!riskManager_->checkOrder(o.price, o.volume)) {
-                spdlog::warn("Strategy::onTick 风控拒绝订单 {} @ {} x{}", instrument, o.price, o.volume);
+                SPDLOG_WARN("Strategy::onTick 风控拒绝订单 {} @ {} x{}", instrument, o.price, o.volume);
                 return;
             }
 
-            spdlog::info("Strategy::onTick 下单请求 {} @ {} x{}", instrument, o.price, o.volume);
+            SPDLOG_INFO("Strategy::onTick 下单请求 {} @ {} x{}", instrument, o.price, o.volume);
             orderManager_->sendOrder(o);
         }
     }
@@ -65,6 +65,6 @@ void Strategy::onTick(const std::string& instrument, double price)
 
 void Strategy::onOrderFilled(int orderId)
 {
-    spdlog::info("Strategy::onOrderFilled orderId={}", orderId);
+    SPDLOG_INFO("Strategy::onOrderFilled orderId={}", orderId);
     // 用户策略收到成交回报后的业务处理（更新持仓、日志等）
 }

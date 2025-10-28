@@ -8,30 +8,32 @@
 #include <chrono>
 
 OrderManager::OrderManager()
-    : ctx_(1)
-    , pub_(ctx_, zmq::socket_type::pub)
-    , sub_(ctx_, zmq::socket_type::sub)
-    , running_(true)
-    , nextOrderId_(0)
+    : m_ctx(1)
+    , m_sock_push(m_ctx, zmq::socket_type::push)
+    , m_sock_pull(m_ctx, zmq::socket_type::pull)
+    , m_running(true)
+    , m_nextOrderId(0)
 {
     try {
         // 发布订单给执行/撮合（可替换为真实交易 API）
-        pub_.bind("tcp://127.0.0.1:5560");
+        m_sock_push.connect("tcp://127.0.0.1:5560");
         // 订阅执行/撮合回报
-        sub_.connect("tcp://127.0.0.1:5561");
-        sub_.set(zmq::sockopt::subscribe, "");
+        m_sock_pull.bind("tcp://127.0.0.1:5561");
 
         // 启动监听线程
-        th_ = std::thread([this]() {
+        m_thread = std::thread([this]() {
             zmq::pollitem_t items[] = {
-                { static_cast<void*>(sub_), 0, ZMQ_POLLIN, 0 }
+                { static_cast<void*>(m_sock_pull), 0, ZMQ_POLLIN, 0 }
             };
-            while (running_) {
+            while (m_running)
+            {
                 int rc = zmq::poll(items, 1, std::chrono::milliseconds(200));
                 if (rc > 0 && (items[0].revents & ZMQ_POLLIN)) {
                     zmq::message_t msg;
                     try {
-                        sub_.recv(msg, zmq::recv_flags::none);
+                        zmq::recv_result_t res = m_sock_pull.recv(msg, zmq::recv_flags::none);
+                        if (res != 0) continue;
+
                         std::string s(static_cast<char*>(msg.data()), msg.size());
                         // 期望格式: REPORT|<orderId>|<status>
                         std::istringstream is(s);
@@ -40,41 +42,41 @@ OrderManager::OrderManager()
                             std::string id_s, status;
                             if (std::getline(is, id_s, '|') && std::getline(is, status)) {
                                 int oid = std::stoi(id_s);
-                                spdlog::info("OrderManager received report orderId={} status={}", oid, status);
-                                if (cb_) cb_(oid, status);
+                                SPDLOG_INFO("OrderManager received report orderId={} status={}", oid, status);
+                                if (m_callback) m_callback(oid, status);
                             }
                         }
                     }
                     catch (const std::exception& e) {
-                        spdlog::error("OrderManager recv error: {}", e.what());
+                        SPDLOG_ERROR("OrderManager recv error: {}", e.what());
                     }
                 }
             }
             });
 
-        spdlog::info("OrderManager initialized (pub:5560, sub->5561)");
+        SPDLOG_INFO("OrderManager initialized (pub:5560, sub->5561)");
     }
     catch (const std::exception& e) {
-        spdlog::error("OrderManager ctor error: {}", e.what());
+        SPDLOG_ERROR("OrderManager ctor error: {}", e.what());
     }
 }
 
 OrderManager::~OrderManager()
 {
-    running_ = false;
+    m_running = false;
     try {
-        sub_.close();
-        pub_.close();
+        m_sock_push.close();
+        m_sock_pull.close();
     }
     catch (...) {}
-    if (th_.joinable()) th_.join();
-    try { ctx_.close(); }
+    if (m_thread.joinable()) m_thread.join();
+    try { m_ctx.close(); }
     catch (...) {}
 }
 
 void OrderManager::sendOrder(const Order& order)
 {
-    int orderId = ++nextOrderId_;
+    int orderId = ++m_nextOrderId;
 
     // 消息格式：ORDER|<orderId>|<instrument>|<price>|<volume>|<dir>
     std::ostringstream os;
@@ -83,12 +85,12 @@ void OrderManager::sendOrder(const Order& order)
 
     try {
         zmq::message_t zm(msg.data(), msg.size());
-        pub_.send(zm, zmq::send_flags::none);
-        spdlog::info("OrderManager::sendOrder published orderId={} instr={} price={} vol={} dir={}",
+        m_sock_push.send(zm, zmq::send_flags::none);
+        SPDLOG_INFO("OrderManager::sendOrder published orderId={} instr={} price={} vol={} dir={}",
             orderId, order.instrument, order.price, order.volume, order.direction);
     }
     catch (const std::exception& e) {
-        spdlog::error("OrderManager::sendOrder send failed: {}", e.what());
+        SPDLOG_ERROR("OrderManager::sendOrder send failed: {}", e.what());
     }
 }
 
@@ -99,15 +101,15 @@ void OrderManager::cancelOrder(int orderId)
     std::string msg = os.str();
     try {
         zmq::message_t zm(msg.data(), msg.size());
-        pub_.send(zm, zmq::send_flags::none);
-        spdlog::info("OrderManager::cancelOrder published cancel orderId={}", orderId);
+        m_sock_push.send(zm, zmq::send_flags::none);
+        SPDLOG_INFO("OrderManager::cancelOrder published cancel orderId={}", orderId);
     }
     catch (const std::exception& e) {
-        spdlog::error("OrderManager::cancelOrder send failed: {}", e.what());
+        SPDLOG_ERROR("OrderManager::cancelOrder send failed: {}", e.what());
     }
 }
 
 void OrderManager::setExecutionCallback(std::function<void(int, const std::string&)> cb)
 {
-    cb_ = std::move(cb);
+    m_callback = std::move(cb);
 }

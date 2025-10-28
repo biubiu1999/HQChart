@@ -91,7 +91,7 @@ TradeEnginePrivate::TradeEnginePrivate()
     , m_sock_td(m_ctx_pull, zmq::socket_type::pull)
     , m_running(false)
 {
-    zmq_connect(m_sock, "tcp://127.0.0.1:5561");
+    m_sock.connect("tcp://127.0.0.1:5561");
 
     m_sock_md.bind("tcp://127.0.0.1:5555");
     m_sock_td.bind("tcp://127.0.0.1:5556");
@@ -114,42 +114,42 @@ void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
 
     if (v == "MdFrontConnected")
     {
-        if (msgLen != sizeof("MdFrontConnected") - 1) spdlog::warn("收到行情前置连接成功消息，但消息长度不符");
+        if (msgLen != sizeof("MdFrontConnected") - 1) SPDLOG_WARN("收到行情前置连接成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::OnText 收到行情前置连接成功消息，开始登录行情服务器");
+        SPDLOG_INFO("TradeEngine::OnText 收到行情前置连接成功消息，开始登录行情服务器");
         m_MdApi->Login();
     }
     else if (v == "MdLoginSuccess")
     {
-        if (msgLen != sizeof("MdLoginSuccess") - 1) spdlog::warn("收到行情登录成功消息，但消息长度不符");
+        if (msgLen != sizeof("MdLoginSuccess") - 1) SPDLOG_WARN("收到行情登录成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::OnText 收到行情登录成功消息，开始订阅行情");
+        SPDLOG_INFO("TradeEngine::OnText 收到行情登录成功消息，开始订阅行情");
         vector<string> instruments = { "au2512", "i2601", "SA601", "IF2512","sc2512" };
         m_MdApi->Subscribe(instruments);
     }
     else if (v == "TraderConnected")
     {
-        if (msgLen != sizeof("TraderConnected") - 1) spdlog::warn("收到交易前置连接成功消息，但消息长度不符");
+        if (msgLen != sizeof("TraderConnected") - 1) SPDLOG_WARN("收到交易前置连接成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::OnText 收到交易前置连接成功消息，开始认证");
+        SPDLOG_INFO("TradeEngine::OnText 收到交易前置连接成功消息，开始认证");
         m_TraderApi->Authenticate();
     }
     else if (v == "TraderAuthenticated")
     {
-        if (msgLen != sizeof("TraderAuthenticated") - 1) spdlog::warn("收到认证成功消息，但消息长度不符");
+        if (msgLen != sizeof("TraderAuthenticated") - 1) SPDLOG_WARN("收到认证成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::OnText 收到认证成功消息，开始登录");
+        SPDLOG_INFO("TradeEngine::OnText 收到认证成功消息，开始登录");
         m_TraderApi->Login();
     }
     else if (v == "TraderLogin")
     {
-        if (msgLen != sizeof("TraderLogin") - 1) spdlog::warn("收到交易登录成功消息，但消息长度不符");
+        if (msgLen != sizeof("TraderLogin") - 1) SPDLOG_WARN("收到交易登录成功消息，但消息长度不符");
 
-        spdlog::info("TradeEngine::OnText 收到交易登录成功消息");
+        SPDLOG_INFO("TradeEngine::OnText 收到交易登录成功消息");
     }
     else
     {
-        spdlog::warn("TradeEngine::OnText 未识别文本消息: {}", std::string_view(msg, msgLen));
+        SPDLOG_WARN("TradeEngine::OnText 未识别文本消息: {}", std::string_view(msg, msgLen));
     }
 }
 
@@ -157,7 +157,7 @@ void TradeEnginePrivate::OnRspOrderInsert(const char* msg, const std::size_t msg
 {
     if (msgLen != sizeof(CThostFtdcInputOrderField))
     {
-        spdlog::error("TradeEngine::OnRspOrderInsert 消息长度不符 expected={} got={}", sizeof(CThostFtdcInputOrderField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnRspOrderInsert 消息长度不符 expected={} got={}", sizeof(CThostFtdcInputOrderField), msgLen);
         return;
     }
 
@@ -168,17 +168,17 @@ void TradeEnginePrivate::OnRspOrderInsert(const char* msg, const std::size_t msg
     std::string acct = safe_str(ptr->AccountID);
     std::string priceType = safe_str(&ptr->OrderPriceType);
 
-    spdlog::info("OnRspOrderInsert OrderRef={} Instrument={} Account={} PriceType={}",
+    SPDLOG_INFO("OnRspOrderInsert OrderRef={} Instrument={} Account={} PriceType={}",
         orderRef, instr, acct, priceType);
 
     // 将回执转发给 OrderManager（约定 OrderRef 为前端 orderId 字符串）
     try {
         std::string report = "REPORT|" + orderRef + "|INSERTED";
         m_pusher.send(report);
-        spdlog::debug("Sent report -> {}", report);
+        SPDLOG_DEBUG("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
-        spdlog::error("OnRspOrderInsert send report failed: {}", e.what());
+        SPDLOG_ERROR("OnRspOrderInsert send report failed: {}", e.what());
     }
 }
 
@@ -186,7 +186,7 @@ void TradeEnginePrivate::OnRtnOrder(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcOrderField))
     {
-        spdlog::error("TradeEngine::OnRtnOrder 消息长度不符 expected={} got={}", sizeof(CThostFtdcOrderField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnRtnOrder 消息长度不符 expected={} got={}", sizeof(CThostFtdcOrderField), msgLen);
         return;
     }
 
@@ -197,17 +197,17 @@ void TradeEnginePrivate::OnRtnOrder(const char* msg, const std::size_t msgLen)
     std::string account = safe_str(ptr->AccountID);
     std::string status = to_num_str(ptr->OrderStatus); // 使用数字表示状态，日志可读
 
-    spdlog::info("OnRtnOrder OrderRef={} Instrument={} Account={} Status={} Type={}",
+    SPDLOG_INFO("OnRtnOrder OrderRef={} Instrument={} Account={} Status={} Type={}",
         orderRef, instr, account, status, to_num_str(ptr->OrderType));
 
     // 转发 Order 状态给 OrderManager（OrderRef 需与前端 orderId 对应）
     try {
         std::string report = "REPORT|" + orderRef + "|ORDER_STATUS:" + status;
         m_pusher.send(report);
-        spdlog::debug("Sent report -> {}", report);
+        SPDLOG_DEBUG("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
-        spdlog::error("OnRtnOrder send report failed: {}", e.what());
+        SPDLOG_ERROR("OnRtnOrder send report failed: {}", e.what());
     }
 }
 
@@ -215,7 +215,7 @@ void TradeEnginePrivate::OnRtnTrade(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcTradeField))
     {
-        spdlog::error("TradeEngine::OnRtnTrade 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradeField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnRtnTrade 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradeField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcTradeField*>(msg);
@@ -226,17 +226,17 @@ void TradeEnginePrivate::OnRtnTrade(const char* msg, const std::size_t msgLen)
     std::string tradeDate = safe_str(ptr->TradeDate);
     std::string tradeTime = safe_str(ptr->TradeTime);
 
-    spdlog::info("OnRtnTrade OrderRef={} TradeID={} Instrument={} Date={} Time={}",
+    SPDLOG_INFO("OnRtnTrade OrderRef={} TradeID={} Instrument={} Date={} Time={}",
         orderRef, tradeId, instr, tradeDate, tradeTime);
 
     // 成交回报 -> 通知 OrderManager/策略链路
     try {
         std::string report = "REPORT|" + orderRef + "|FILLED";
         m_pusher.send(report);
-        spdlog::debug("Sent report -> {}", report);
+        SPDLOG_DEBUG("Sent report -> {}", report);
     }
     catch (const std::exception& e) {
-        spdlog::error("OnRtnTrade send report failed: {}", e.what());
+        SPDLOG_ERROR("OnRtnTrade send report failed: {}", e.what());
     }
 }
 
@@ -244,12 +244,12 @@ void TradeEnginePrivate::OnQryOrder(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcOrderField))
     {
-        spdlog::error("TradeEngine::OnQryOrder 消息长度不符 expected={} got={}", sizeof(CThostFtdcOrderField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryOrder 消息长度不符 expected={} got={}", sizeof(CThostFtdcOrderField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcOrderField*>(msg);
 
-    spdlog::debug("OnQryOrder OrderRef={} Instrument={} InsertDate={} InsertTime={} Status={}",
+    SPDLOG_DEBUG("OnQryOrder OrderRef={} Instrument={} InsertDate={} InsertTime={} Status={}",
         safe_str(ptr->OrderRef),
         safe_str(ptr->InstrumentID),
         safe_str(ptr->InsertDate),
@@ -261,12 +261,12 @@ void TradeEnginePrivate::OnQryTrade(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcTradeField))
     {
-        spdlog::error("TradeEngine::OnQryTrade 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradeField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryTrade 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradeField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcTradeField*>(msg);
 
-    spdlog::debug("OnQryTrade TradeID={} OrderRef={} Instrument={} Date={} Time={}",
+    SPDLOG_DEBUG("OnQryTrade TradeID={} OrderRef={} Instrument={} Date={} Time={}",
         safe_str(ptr->TradeID),
         safe_str(ptr->OrderRef),
         safe_str(ptr->InstrumentID),
@@ -278,12 +278,12 @@ void TradeEnginePrivate::OnQryPos(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcInvestorPositionField))
     {
-        spdlog::error("TradeEngine::OnQryPos 消息长度不符 expected={} got={}", sizeof(CThostFtdcInvestorPositionField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryPos 消息长度不符 expected={} got={}", sizeof(CThostFtdcInvestorPositionField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInvestorPositionField*>(msg);
 
-    spdlog::debug("OnQryPos Instrument={} Commission={} ",
+    SPDLOG_DEBUG("OnQryPos Instrument={} Commission={} ",
         safe_str(ptr->InstrumentID),
         to_num_str(ptr->Commission));
 }
@@ -292,12 +292,12 @@ void TradeEnginePrivate::OnQryAccount(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcTradingAccountField))
     {
-        spdlog::error("TradeEngine::OnQryAccount 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradingAccountField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryAccount 消息长度不符 expected={} got={}", sizeof(CThostFtdcTradingAccountField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcTradingAccountField*>(msg);
 
-    spdlog::debug("OnQryAccount AccountID={} CurrMargin={} Commission={} ExchangeMargin={}",
+    SPDLOG_DEBUG("OnQryAccount AccountID={} CurrMargin={} Commission={} ExchangeMargin={}",
         safe_str(ptr->AccountID),
         to_num_str(ptr->CurrMargin),
         to_num_str(ptr->Commission),
@@ -308,12 +308,12 @@ void TradeEnginePrivate::OnQryInstrument(const char* msg, const std::size_t msgL
 {
     if (msgLen != sizeof(CThostFtdcInstrumentField))
     {
-        spdlog::error("TradeEngine::OnQryInstrument 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryInstrument 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInstrumentField*>(msg);
 
-    spdlog::debug("OnQryInstrument InstrumentID={} ProductID={} Name={}",
+    SPDLOG_DEBUG("OnQryInstrument InstrumentID={} ProductID={} Name={}",
         safe_str(ptr->InstrumentID),
         safe_str(ptr->ProductID),
         safe_str(ptr->InstrumentName));
@@ -323,24 +323,24 @@ void TradeEnginePrivate::OnQryCommission(const char* msg, const std::size_t msgL
 {
     if (msgLen != sizeof(CThostFtdcInstrumentCommissionRateField))
     {
-        spdlog::error("TradeEngine::OnQryCommission 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentCommissionRateField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryCommission 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentCommissionRateField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInstrumentCommissionRateField*>(msg);
 
-    spdlog::debug("OnQryCommission InstrumentID={}", safe_str(ptr->InstrumentID));
+    SPDLOG_DEBUG("OnQryCommission InstrumentID={}", safe_str(ptr->InstrumentID));
 }
 
 void TradeEnginePrivate::OnQryMargin(const char* msg, const std::size_t msgLen)
 {
     if (msgLen != sizeof(CThostFtdcInstrumentMarginRateField))
     {
-        spdlog::error("TradeEngine::OnQryMargin 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentMarginRateField), msgLen);
+        SPDLOG_ERROR("TradeEngine::OnQryMargin 消息长度不符 expected={} got={}", sizeof(CThostFtdcInstrumentMarginRateField), msgLen);
         return;
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInstrumentMarginRateField*>(msg);
 
-    spdlog::debug("OnQryMargin InstrumentID={} LongMargin={} ShortMargin={}",
+    SPDLOG_DEBUG("OnQryMargin InstrumentID={} LongMargin={} ShortMargin={}",
         safe_str(ptr->InstrumentID),
         to_num_str(ptr->LongMarginRatioByVolume),
         to_num_str(ptr->ShortMarginRatioByVolume));
@@ -369,7 +369,7 @@ void TradeEnginePrivate::HandleMsg(const char* topic, size_t topicLen, const cha
     if (auto it = handlers.find(name); it != handlers.end())
         it->second(body, bodyLen);          // 正确传参
     else
-        spdlog::warn("unknown topic: {}", name);
+        SPDLOG_WARN("unknown topic: {}", name);
 }
 
 // 工作循环
@@ -395,9 +395,9 @@ void TradeEnginePrivate::WorkThread()
             zmq::socket_t& sub = (i == 0 ? m_sock_md : m_sock_td);
             zmq::message_t topicMsg, bodyMsg;
             zmq::recv_result_t r = sub.recv(topicMsg, zmq::recv_flags::none);
-            if (r <= 0) spdlog::warn("收到不完整消息，缺少 topic 部分");
+            if (r <= 0) SPDLOG_WARN("收到不完整消息，缺少 topic 部分");
             r = sub.recv(bodyMsg, zmq::recv_flags::none);
-            if (r <= 0) spdlog::warn("收到不完整消息，缺少 body 部分");
+            if (r <= 0) SPDLOG_WARN("收到不完整消息，缺少 body 部分");
 
             // 整包交给引擎（topic + body）
             HandleMsg(static_cast<char*>(topicMsg.data()), topicMsg.size(), static_cast<char*>(bodyMsg.data()), bodyMsg.size());

@@ -99,5 +99,5 @@ struct FutureTick
     int         bid_volume5;        // 买五量
     double      ask_price5;         // 卖五价
     int         ask_volume5;        // 买五量
-
+    double      aver_price;         // 均价
 };

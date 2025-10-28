@@ -28,7 +28,7 @@ CTPTraderHandlerPrivate::CTPTraderHandlerPrivate()
     , m_pusher(m_sock)
 {
     zmq_connect(m_sock, "tcp://127.0.0.1:5556");
-    spdlog::info("CTPTraderHandler connect 5556 port.");
+    SPDLOG_INFO("CTPTraderHandler connect 5556 port.");
 }
 
 CTPTraderHandlerPrivate::~CTPTraderHandlerPrivate()
@@ -51,11 +51,11 @@ CTPTraderHandler::~CTPTraderHandler()
 
 void CTPTraderHandler::OnFrontConnected()
 {
-    spdlog::debug("[CTPTraderHandler] OnFrontConnected");
+    SPDLOG_DEBUG("[CTPTraderHandler] OnFrontConnected");
 
     d->m_pusher.send("TraderConnected");
 
-    spdlog::debug("</OnFrontConnected>");
+    SPDLOG_DEBUG("</OnFrontConnected>");
 }
 
 void CTPTraderHandler::OnFrontDisconnected(int nReason)
@@ -83,12 +83,12 @@ void CTPTraderHandler::OnFrontDisconnected(int nReason)
         err_str = "收到错误报文";
     }
 
-    spdlog::warn("[CTPTraderHandler] OnFrontDisconnected, reason={}:{}", nReason, err_str);
+    SPDLOG_WARN("[CTPTraderHandler] OnFrontDisconnected, reason={}:{}", nReason, err_str);
 }
 
 void CTPTraderHandler::OnHeartBeatWarning(int nTimeLapse)
 {
-    spdlog::warn("[CTPTraderHandler] OnHeartBeatWarning, lapse={}", nTimeLapse);
+    SPDLOG_WARN("[CTPTraderHandler] OnHeartBeatWarning, lapse={}", nTimeLapse);
 }
 
 void CTPTraderHandler::OnRspAuthenticate( CThostFtdcRspAuthenticateField* pRspAuth,
@@ -96,12 +96,12 @@ void CTPTraderHandler::OnRspAuthenticate( CThostFtdcRspAuthenticateField* pRspAu
 {
     if (pRspInfo && pRspInfo->ErrorID != 0)
     {
-        spdlog::error("[CTPTraderHandler] Auth failed: ErrorID={}, Msg={}",
+        SPDLOG_ERROR("[CTPTraderHandler] Auth failed: ErrorID={}, Msg={}",
             pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
     else
     {
-        spdlog::info("[CTPTraderHandler] Authenticate success");
+        SPDLOG_INFO("[CTPTraderHandler] Authenticate success");
         d->m_pusher.send("TraderAuthenticated");
     }
 }
@@ -111,12 +111,12 @@ void CTPTraderHandler::OnRspUserLogin( CThostFtdcRspUserLoginField* pRspLogin,
 {
     if (pRspInfo && pRspInfo->ErrorID != 0)
     {
-        spdlog::error("[CTPTraderHandler] Login failed: ErrorID={}, Msg={}",
+        SPDLOG_ERROR("[CTPTraderHandler] Login failed: ErrorID={}, Msg={}",
             pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
     else if (pRspLogin)
     {
-        spdlog::info("[CTPTraderHandler] Login success: TradingDay={}, UserID={}, SessionID={}",
+        SPDLOG_INFO("[CTPTraderHandler] Login success: TradingDay={}, UserID={}, SessionID={}",
             pRspLogin->TradingDay,
             pRspLogin->UserID,
             pRspLogin->SessionID);
@@ -130,12 +130,12 @@ void CTPTraderHandler::OnRspUserLogout( CThostFtdcUserLogoutField* pLogout,
 {
     if (pRspInfo && pRspInfo->ErrorID != 0)
     {
-        spdlog::error("[CTPTraderHandler] Logout failed: ErrorID={}, Msg={}",
+        SPDLOG_ERROR("[CTPTraderHandler] Logout failed: ErrorID={}, Msg={}",
             pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
     else
     {
-        spdlog::info("[CTPTraderHandler] Logout success");
+        SPDLOG_INFO("[CTPTraderHandler] Logout success");
     }
 }
 
@@ -170,7 +170,7 @@ void CTPTraderHandler::OnRspOrderInsert(CThostFtdcInputOrderField* pInputOrder, 
 {
     if (pRspInfo && pRspInfo->ErrorID != 0)
     {
-        spdlog::error("[Handler] order insert fail {}: {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
+        SPDLOG_ERROR("[Handler] order insert fail {}: {}", pRspInfo->ErrorID, pRspInfo->ErrorMsg);
         return;
     }
 
@@ -513,7 +513,7 @@ void CTPTraderHandler::OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequest
 {
     if (pRspInfo)
     {
-        spdlog::error("[CTPTraderHandler] OnRspError: ErrorID={}, Msg={}",
+        SPDLOG_ERROR("[CTPTraderHandler] OnRspError: ErrorID={}, Msg={}",
             pRspInfo->ErrorID, pRspInfo->ErrorMsg);
     }
 }
@@ -522,7 +522,7 @@ void CTPTraderHandler::OnRspError(CThostFtdcRspInfoField* pRspInfo, int nRequest
 ///报单通知
 void CTPTraderHandler::OnRtnOrder(CThostFtdcOrderField* pOrder)
 {
-    spdlog::debug("[CTPTraderHandler] OnRtnOrder:");
+    SPDLOG_DEBUG("[CTPTraderHandler] OnRtnOrder:");
     if (!pOrder) return;
 
     d->m_pusher.send("rtnorder", *pOrder);
@@ -878,7 +878,7 @@ CTPTraderApi::CTPTraderApi(const std::string& flowPath)
     m_spi = new CTPTraderHandler();
     m_api->RegisterSpi(m_spi);
 
-    spdlog::info("[CTPTraderApi] CreateFtdcTraderApi version={}", m_api->GetApiVersion());
+    SPDLOG_INFO("[CTPTraderApi] CreateFtdcTraderApi version={}", m_api->GetApiVersion());
 }
 
 CTPTraderApi::~CTPTraderApi()
@@ -906,7 +906,7 @@ void CTPTraderApi::Init()
 {
     if (!m_api || !m_cfg)
     {
-        spdlog::error("[CTPTraderApi] Init failed: api or cfg is null");
+        SPDLOG_ERROR("[CTPTraderApi] Init failed: api or cfg is null");
         return;
     }
 
@@ -914,20 +914,20 @@ void CTPTraderApi::Init()
     {
         std::string addr = "tcp://" + ip + ":" + m_cfg->GetTradePort();
         m_api->RegisterFront(const_cast<char*>(addr.c_str()));
-        spdlog::info("[CTPTraderApi] RegisterTradeFront: {}", addr);
+        SPDLOG_INFO("[CTPTraderApi] RegisterTradeFront: {}", addr);
     }
 
     m_api->SubscribePublicTopic(THOST_TERT_RESUME);
     m_api->SubscribePrivateTopic(THOST_TERT_RESUME);
     m_api->Init();
-    spdlog::info("[CTPTraderApi] Init done");
+    SPDLOG_INFO("[CTPTraderApi] Init done");
 }
 
 void CTPTraderApi::Authenticate()
 {
     if (!m_api || !m_cfg)
     {
-        spdlog::error("[CTPTraderApi] Authenticate failed: api or cfg is null");
+        SPDLOG_ERROR("[CTPTraderApi] Authenticate failed: api or cfg is null");
         return;
     }
 
@@ -938,14 +938,14 @@ void CTPTraderApi::Authenticate()
     strncpy(auth.AuthCode, m_cfg->GetAuthCode().c_str(), sizeof(auth.AuthCode) - 1);
 
     int ret = m_api->ReqAuthenticate(&auth, 1);
-    spdlog::info("[CTPTraderApi] ReqAuthenticate ret={}", ret);
+    SPDLOG_INFO("[CTPTraderApi] ReqAuthenticate ret={}", ret);
 }
 
 void CTPTraderApi::Login()
 {
     if (!m_api || !m_cfg)
     {
-        spdlog::error("[CTPTraderApi] Login failed: api or cfg is null");
+        SPDLOG_ERROR("[CTPTraderApi] Login failed: api or cfg is null");
         return;
     }
 
@@ -955,14 +955,14 @@ void CTPTraderApi::Login()
     strncpy(login.Password, m_cfg->GetPassword().c_str(), sizeof(login.Password) - 1);
 
     int ret = m_api->ReqUserLogin(&login, 2);
-    spdlog::info("[CTPTraderApi] ReqUserLogin ret={}", ret);
+    SPDLOG_INFO("[CTPTraderApi] ReqUserLogin ret={}", ret);
 }
 
 void CTPTraderApi::Logout()
 {
     if (!m_api || !m_cfg)
     {
-        spdlog::error("[CTPTraderApi] Logout failed: api or cfg is null");
+        SPDLOG_ERROR("[CTPTraderApi] Logout failed: api or cfg is null");
         return;
     }
 
@@ -971,7 +971,7 @@ void CTPTraderApi::Logout()
     strncpy(logout.UserID, m_cfg->GetUserID().c_str(), sizeof(logout.UserID) - 1);
 
     int ret = m_api->ReqUserLogout(&logout, 3);
-    spdlog::info("[CTPTraderApi] ReqUserLogout ret={}", ret);
+    SPDLOG_INFO("[CTPTraderApi] ReqUserLogout ret={}", ret);
 }
 
 // ========== 常用交易接口 ==========
@@ -1000,7 +1000,7 @@ int CTPTraderApi::BuyLimit(const std::string& instrument,
 
     static int reqID = 1000;
     int ret = m_api->ReqOrderInsert(&req, ++reqID);
-    spdlog::info("[CTPTraderApi::BuyLimit] ret={} ref={}", ret, orderRef);
+    SPDLOG_INFO("[CTPTraderApi::BuyLimit] ret={} ref={}", ret, orderRef);
     return ret;
 }
 
@@ -1028,7 +1028,7 @@ int CTPTraderApi::SellLimit(const std::string& instrument,
 
     static int reqID = 2000;
     int ret = m_api->ReqOrderInsert(&req, ++reqID);
-    spdlog::info("[CTPTraderApi::SellLimit] ret={} ref={}", ret, orderRef);
+    SPDLOG_INFO("[CTPTraderApi::SellLimit] ret={} ref={}", ret, orderRef);
     return ret;
 }
 
@@ -1054,7 +1054,7 @@ int CTPTraderApi::BuyMarket(const std::string& instrument,
 
     static int reqID = 3000;
     int ret = m_api->ReqOrderInsert(&req, ++reqID);
-    spdlog::info("[CTPTraderApi::BuyMarket] ret={} ref={}", ret, orderRef);
+    SPDLOG_INFO("[CTPTraderApi::BuyMarket] ret={} ref={}", ret, orderRef);
     return ret;
 }
 
@@ -1080,7 +1080,7 @@ int CTPTraderApi::SellMarket(const std::string& instrument,
 
     static int reqID = 4000;
     int ret = m_api->ReqOrderInsert(&req, ++reqID);
-    spdlog::info("[CTPTraderApi::SellMarket] ret={} ref={}", ret, orderRef);
+    SPDLOG_INFO("[CTPTraderApi::SellMarket] ret={} ref={}", ret, orderRef);
     return ret;
 }
 
@@ -1100,7 +1100,7 @@ int CTPTraderApi::CancelOrder(const std::string& instrument,
 
     static int reqID = 5000;
     int ret = m_api->ReqOrderAction(&req, ++reqID);
-    spdlog::info("[CTPTraderApi::CancelOrder] ret={} ref={}", ret, orderRef);
+    SPDLOG_INFO("[CTPTraderApi::CancelOrder] ret={} ref={}", ret, orderRef);
     return ret;
 }
 

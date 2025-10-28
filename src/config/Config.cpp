@@ -57,12 +57,12 @@ void ConfigPrivate::LoadConfig()
     ifstream inifile(INIFile);
     if (!inifile.is_open())
     {
-        spdlog::warn("Could not open {}", INIFile);
+        SPDLOG_WARN("Could not open {}", INIFile);
         inifile.clear();
         return;
     }
 
-    spdlog::info("Open file {} success.", INIFile);
+    SPDLOG_INFO("Open file {} success.", INIFile);
     string strtmp, strcfgname, strValue;
     while (getline(inifile, strtmp, '\n'))
     {
@@ -76,43 +76,43 @@ void ConfigPrivate::LoadConfig()
 
         if (key.find("IP") != string::npos) {
             m_IPList.push_back(value);
-            spdlog::info("配置IP: {}", value);
+            SPDLOG_INFO("配置IP: {}", value);
         }
         else if (key == "TradePort") {
             m_TradePort = value;
-            spdlog::info("配置TradePort: {}", value);
+            SPDLOG_INFO("配置TradePort: {}", value);
         }
         else if (key == "TrickPort") {
             m_TrickPort = value;
-            spdlog::info("配置TrickPort: {}", value);
+            SPDLOG_INFO("配置TrickPort: {}", value);
         }
         else if (key == "BrokerID") {
             m_BrokerID = value;
-            spdlog::info("配置BrokerID: {}", value);
+            SPDLOG_INFO("配置BrokerID: {}", value);
         }
         else if (key == "UserID") {
             m_UserID = value;
-            spdlog::info("配置UserID: {}", value);
+            SPDLOG_INFO("配置UserID: {}", value);
         }
         else if (key == "Password") {
             m_Password = value;
-            spdlog::info("配置Password: {}", "******");
+            SPDLOG_INFO("配置Password: {}", "******");
         }
         else if (key == "InvestorID") {
             m_InvestorID = value;
-            spdlog::info("配置InvestorID: {}", value);
+            SPDLOG_INFO("配置InvestorID: {}", value);
         }
         else if (key == "UserProductInfo") {
             m_UserProductInfo = value;
-            spdlog::info("配置UserProductInfo: {}", value);
+            SPDLOG_INFO("配置UserProductInfo: {}", value);
         }
         else if (key == "AuthCode") {
             m_AuthCode = value;
-            spdlog::info("配置AuthCode: {}", "******");
+            SPDLOG_INFO("配置AuthCode: {}", "******");
         }
         else if (key == "AppID") {
             m_AppID = value;
-            spdlog::info("配置AppID: {}", value);
+            SPDLOG_INFO("配置AppID: {}", value);
         }
     }
 }

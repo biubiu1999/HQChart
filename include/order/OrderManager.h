@@ -26,11 +26,11 @@ public:
     void setExecutionCallback(std::function<void(int, const std::string&)> cb);
 
 private:
-    zmq::context_t ctx_;
-    zmq::socket_t pub_;
-    zmq::socket_t sub_;
-    std::thread th_;
-    std::atomic<bool> running_;
-    std::function<void(int, const std::string&)> cb_;
-    std::atomic<int> nextOrderId_;
+    zmq::context_t m_ctx;
+    zmq::socket_t m_sock_push;
+    zmq::socket_t m_sock_pull;
+    std::thread m_thread;
+    std::atomic<bool> m_running;
+    std::function<void(int, const std::string&)> m_callback;
+    std::atomic<int> m_nextOrderId;
 };

@@ -1,22 +1,24 @@
 
 #pragma once
 #include "QuestDBStore.h"
+
 #include <spdlog/spdlog.h>
-#include <format>
 #include <pqxx/params>
+
+#include <format>
 
 using namespace std::chrono_literals;
 
 QuestDBStore::QuestDBStore(std::string_view ilp_addr, std::string_view pg_conn)
-    : ilp_addr_(ilp_addr)
-    , pg_conn_str_(pg_conn)
-    , queue_(65536)
-    , qdb_sender(std::make_unique<qdb::line_sender>(
-        qdb::opts{ qdb::protocol::tcp, ilp_addr_, 9009 }))
-    , qdb_buffer(qdb_sender->new_buffer(64 * 1024))   // 直接构造
-
+    : qdb_addr(ilp_addr)
+    , pg_addr(pg_conn)
+    , qdb_sender(std::make_unique<qdb::line_sender>(qdb::opts{ qdb::protocol::tcp, qdb_addr, 9009 }))
+    , qdb_buffer(qdb_sender->new_buffer(64 * 1024))
+    , qdb_rows(0)
+    , m_queue(65536)
+    , m_running(false)
 {
-
+    InitPgSql();
 }
 
 QuestDBStore::~QuestDBStore() 
@@ -24,76 +26,70 @@ QuestDBStore::~QuestDBStore()
     stop();
 }
 
-void QuestDBStore::start()
+void QuestDBStore::InitPgSql()
 {
-    running_ = true;
-
-    /* ---------- 1. 初始化 QuestDB ILP ---------- */
-    // questdb 已经在构造函数中初始化了
-
-    /* ---------- 2. 初始化 PostgreSQL ---------- */
+    /*---------- 1. 建连 ----------*/
     try {
-        pg_conn_ = std::make_unique<pqxx::connection>(pg_conn_str_);
-        pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
-        pg_tx_->exec0(R"(
-            CREATE TABLE IF NOT EXISTS tick(
-                ts            TIMESTAMP,
-                instrument    SYMBOL,
-                price         DOUBLE,
-                volume        LONG,
-                open_interest DOUBLE,
-                bid1          DOUBLE,
-                ask1          DOUBLE
-            ) TIMESTAMP(ts) PARTITION BY DAY;
-        )");
-        pg_tx_->commit();
-        pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
-        spdlog::info("PostgreSQL connected & table ensured");
+        pg_conn = std::make_unique<pqxx::connection>(pg_addr);
     }
     catch (const std::exception& e) {
-        spdlog::error("PostgreSQL start failed: {}", e.what());
+        SPDLOG_ERROR("PostgreSQL connection failed: {}", e.what());
         throw;
     }
 
+    /*---------- 2. 探活 ----------*/
+    try {
+        // 最轻量级探活；如只想验证表存在，可换 TableExists() 函数
+        pqxx::work w(*pg_conn);
+        w.exec0("SELECT 1 FROM information_schema.tables LIMIT 0");
+        w.commit();
+        SPDLOG_INFO("PostgreSQL connected successfully (host={})", pg_conn->hostname());
+    }
+    catch (const std::exception& e) {
+        SPDLOG_ERROR("PostgreSQL health-check failed: {}", e.what());
+        throw;
+    }
+}
+
+void QuestDBStore::start()
+{
+    m_running = true;
+
     /* ---------- 3. 启动落盘线程 ---------- */
-    worker_ = std::thread([this]
+    m_thread = std::thread([this]
         {
             FutureTick tick;
-            while (running_) {
-                while (queue_.Pop(tick)) write_ilp(tick);
-                flush_ilp();
-                std::this_thread::sleep_for(100ms);
+            while (m_running)
+            {
+                while (m_queue.Pop(tick)) write_ilp(tick);
+                std::this_thread::sleep_for(2ms);
             }
-            while (queue_.Pop(tick)) write_pg(tick);
+            while (m_queue.Pop(tick)) write_pg(tick);
             flush_ilp();
-            flush_pg();
         });
 
-    spdlog::info("QuestDBStore started");
+    SPDLOG_INFO("QuestDBStore started");
 }
 
 void QuestDBStore::stop()
 {
-    running_ = false;
-    if (worker_.joinable())
-        worker_.join();
+    m_running = false;
+    if (m_thread.joinable())
+        m_thread.join();
 
     flush_ilp();
-    flush_pg();
 
     if (qdb_sender)
         qdb_sender->close();
 
-    spdlog::info("QuestDBStore stopped");
+    SPDLOG_INFO("QuestDBStore stopped");
 }
 
 /* -------------------- 写接口 -------------------- */
 void QuestDBStore::write(const FutureTick& tick)
 {
-    write_ilp(tick);          // 高速 ILP
-
-    if (!queue_.Push(tick))   // 降级 PG
-        spdlog::warn("Store queue full, drop tick");
+    if (!m_queue.Push(tick))   // 降级 PG
+        SPDLOG_WARN("Store queue full, drop tick");
 }
 
 /* -------------------- ILP 部分 -------------------- */
@@ -101,44 +97,62 @@ void QuestDBStore::write_ilp(const FutureTick& tick)
 {
     if (!qdb_sender) return;
 
-    /* 1. 攒行数到 1w 再真正构造 buffer，避免频繁 new_buffer */
-    qdb_rows_++;
+    try
+    {
+        /* 1. 攒行数到 100 再真正构造 buffer，避免频繁 new_buffer */
+        qdb_rows++;
 
-    /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
-    qdb_buffer.table(tick.instrument)
-        .column("price", tick.price)
-        .column("pre_settle_price", tick.pre_settle_price)
-        .column("pre_close_price", tick.pre_close_price)
-        .column("pre_oi", tick.pre_oi)
-        .column("open_price", tick.open_price)
-        .column("highest_price", tick.highest_price)
-        .column("lowest_price", tick.lowest_price)
-        .column("volume", static_cast<int64_t>(tick.volume))
-        .column("turnover", tick.turnover)
-        .column("open_interest", tick.open_interest)
-        .column("bid_price1", tick.bid_price1)
-        .column("bid_volume1", static_cast<int64_t>(tick.bid_volume1))
-        .column("ask_price1", tick.ask_price1)
-        .column("ask_volume1", static_cast<int64_t>(tick.ask_volume1))
-        .column("bid_price2", tick.bid_price2)
-        .column("bid_volume2", static_cast<int64_t>(tick.bid_volume2))
-        .column("ask_price2", tick.ask_price2)
-        .column("ask_volume2", static_cast<int64_t>(tick.ask_volume2))
-        .column("bid_price3", tick.bid_price3)
-        .column("bid_volume3", static_cast<int64_t>(tick.bid_volume3))
-        .column("ask_price3", tick.ask_price3)
-        .column("ask_volume3", static_cast<int64_t>(tick.ask_volume3))
-        .column("bid_price4", tick.bid_price4)
-        .column("bid_volume4", static_cast<int64_t>(tick.bid_volume4))
-        .column("ask_price4", tick.ask_price4)
-        .column("ask_volume4", static_cast<int64_t>(tick.ask_volume4))
-        .column("bid_price5", tick.bid_price5)
-        .column("bid_volume5", static_cast<int64_t>(tick.bid_volume5))
-        .column("ask_price5", tick.ask_price5)
-        .column("ask_volume5", static_cast<int64_t>(tick.ask_volume5))
-        .at(questdb::ingress::timestamp_nanos{ tick.ts_ns });
+        /* 2. 填一行：tick,instrument=IF2409 price=3800,volume=100 1690000000000000000 */
+        qdb_buffer.table(tick.instrument)
+            .column("price", tick.price)
+            .column("pre_settle_price", tick.pre_settle_price)
+            .column("pre_close_price", tick.pre_close_price)
+            .column("pre_oi", tick.pre_oi)
+            .column("open_price", tick.open_price)
+            .column("highest_price", tick.highest_price)
+            .column("lowest_price", tick.lowest_price)
+            .column("volume", static_cast<int64_t>(tick.volume))
+            .column("turnover", tick.turnover)
+            .column("open_interest", tick.open_interest)
+            .column("bid_price1", tick.bid_price1)
+            .column("bid_volume1", static_cast<int64_t>(tick.bid_volume1))
+            .column("ask_price1", tick.ask_price1)
+            .column("ask_volume1", static_cast<int64_t>(tick.ask_volume1))
+            .column("bid_price2", tick.bid_price2)
+            .column("bid_volume2", static_cast<int64_t>(tick.bid_volume2))
+            .column("ask_price2", tick.ask_price2)
+            .column("ask_volume2", static_cast<int64_t>(tick.ask_volume2))
+            .column("bid_price3", tick.bid_price3)
+            .column("bid_volume3", static_cast<int64_t>(tick.bid_volume3))
+            .column("ask_price3", tick.ask_price3)
+            .column("ask_volume3", static_cast<int64_t>(tick.ask_volume3))
+            .column("bid_price4", tick.bid_price4)
+            .column("bid_volume4", static_cast<int64_t>(tick.bid_volume4))
+            .column("ask_price4", tick.ask_price4)
+            .column("ask_volume4", static_cast<int64_t>(tick.ask_volume4))
+            .column("bid_price5", tick.bid_price5)
+            .column("bid_volume5", static_cast<int64_t>(tick.bid_volume5))
+            .column("ask_price5", tick.ask_price5)
+            .column("ask_volume5", static_cast<int64_t>(tick.ask_volume5))
+            .column("aver_price", tick.aver_price)
+            .at(questdb::ingress::timestamp_nanos{ tick.ts_ns });
 
-    if (qdb_rows_ >= 10000) flush_ilp();
+        if (qdb_rows >= 100) flush_ilp();
+    }
+    catch (const questdb::ingress::line_sender_error& e)
+    {
+        SPDLOG_ERROR("QuestDB line_sender_error: code={} what={}", static_cast<int>(e.code()), e.what());
+        // 根据需要：回退 marker / 清理 buffer / 标记 sender 需重连等
+        // 例如：qdb_buffer.clear(); 或 qdb_sender->close() 等（视错误而定）
+    }
+    catch (const std::exception& e)
+    {
+        SPDLOG_ERROR("QuestDB write_ilp unexpected exception: {}", e.what());
+    }
+    catch (...)
+    {
+        SPDLOG_ERROR("QuestDB write_ilp unknown exception");
+    }
 }
 
 void QuestDBStore::flush_ilp()
@@ -149,61 +163,40 @@ void QuestDBStore::flush_ilp()
     {
         // 官方 API：发送并清空
         qdb_sender->flush(qdb_buffer);
-        spdlog::debug("Flushed {} rows to QuestDB ILP", qdb_rows_);
+        SPDLOG_DEBUG("Flushed {} rows to QuestDB ILP", qdb_rows);
     }
     catch (const std::exception& e) {
-        spdlog::error("ILP flush failed: {}", e.what());
+        SPDLOG_ERROR("ILP flush failed: {}", e.what());
     }
 
-    qdb_rows_ = 0;
-    /* buffer 已被 flush 清空，可继续复用 */
+    qdb_rows = 0;
 }
 
 /* -------------------- PostgreSQL 写入部分 -------------------- */
 void QuestDBStore::write_pg(const FutureTick& tick)
 {
-    pg_tx_->exec_params(
-        "INSERT INTO $1(ts_ns,price,volume,open_interest,bid1,ask1) "
-        "VALUES ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)",
-        tick.instrument,
-        static_cast<long long>(tick.ts_ns), tick.price,tick.pre_settle_price,tick.pre_close_price,
-        tick.pre_oi,tick.open_price,tick.highest_price, tick.lowest_price,
-        static_cast<long long>(tick.volume), static_cast<long long>(tick.turnover),tick.open_interest,
-        tick.bid_price1, tick.bid_volume1, tick.ask_price1, tick.ask_volume1,
-        tick.bid_price2, tick.bid_volume2, tick.ask_price2, tick.ask_volume2,
-        tick.bid_price3, tick.bid_volume3, tick.ask_price3, tick.ask_volume3,
-        tick.bid_price4, tick.bid_volume4, tick.ask_price4, tick.ask_volume4,
-        tick.bid_price5, tick.bid_volume5, tick.ask_price5, tick.ask_volume5
-    );
-
-    ++pg_rows_;
-    if (pg_rows_ >= 10000) flush_pg();
-
+    pqxx::work w(*pg_conn);
     try {
-        
+        w.exec_params(
+            "INSERT INTO $1(ts_ns,price,volume,open_interest,bid1,ask1) "
+            "VALUES ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)",
+            tick.instrument,
+            static_cast<long long>(tick.ts_ns), tick.price, tick.pre_settle_price, tick.pre_close_price,
+            tick.pre_oi, tick.open_price, tick.highest_price, tick.lowest_price,
+            static_cast<long long>(tick.volume), static_cast<long long>(tick.turnover), tick.open_interest,
+            tick.bid_price1, tick.bid_volume1, tick.ask_price1, tick.ask_volume1,
+            tick.bid_price2, tick.bid_volume2, tick.ask_price2, tick.ask_volume2,
+            tick.bid_price3, tick.bid_volume3, tick.ask_price3, tick.ask_volume3,
+            tick.bid_price4, tick.bid_volume4, tick.ask_price4, tick.ask_volume4,
+            tick.bid_price5, tick.bid_volume5, tick.ask_price5, tick.ask_volume5,
+            tick.aver_price
+        );
+        w.commit();
     }
     catch (const std::exception& e) {
-        spdlog::error("PG write failed: {}, tick dropped", e.what());
-        try { pg_tx_->abort(); }
-        catch (...) {}
-        pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
+        SPDLOG_ERROR("PG write failed: {}, tick dropped", e.what());
+        w.abort();
     }
-}
-
-void QuestDBStore::flush_pg()
-{
-    if (!pg_tx_ || pg_rows_ == 0) return;
-
-    try {
-        pg_tx_->commit();
-        pg_tx_ = std::make_unique<pqxx::work>(*pg_conn_);
-        spdlog::debug("Flushed {} rows to PostgreSQL", pg_rows_);
-    }
-    catch (const std::exception& e) {
-        spdlog::error("PG commit failed: {}", e.what());
-    }
-
-    pg_rows_ = 0;
 }
 
 // -------------------------- 实现 --------------------------
@@ -211,12 +204,12 @@ std::vector<FutureTick>
 QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns)
 {
     std::vector<FutureTick> out;
-    if (!pg_conn_ || !pg_conn_->is_open())
+    if (!pg_conn || !pg_conn->is_open())
         return out;
 
     try
     {
-        pqxx::work tx(*pg_conn_);
+        pqxx::work tx(*pg_conn);
 
         // 22 个字段一次拉齐，顺序与 FutureTick 成员保持一致
         const std::string sql = std::format(
@@ -227,7 +220,7 @@ QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns
             "       bid2,  bid_vol2, ask2,  ask_vol2, "
             "       bid3,  bid_vol3, ask3,  ask_vol3, "
             "       bid4,  bid_vol4, ask4,  ask_vol4, "
-            "       bid5,  bid_vol5, ask5,  ask_vol5 "
+            "       bid5,  bid_vol5, ask5,  ask_vol5, aver_price"
             "FROM tick "
             "WHERE instrument = {} "
             "  AND ts >= $1 "
@@ -273,13 +266,14 @@ QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns
             t.bid_volume5 = row[29].as<int>();
             t.ask_price5 = row[30].as<double>();
             t.ask_volume5 = row[31].as<int>();
+            t.aver_price = row[33].as<double>();
             out.emplace_back(std::move(t));
         }
         tx.commit();
     }
     catch (const std::exception& e)
     {
-        spdlog::error("QuestDBStore::read failed: {}", e.what());
+        SPDLOG_ERROR("QuestDBStore::read failed: {}", e.what());
     }
     return out;
 }
