@@ -15,7 +15,8 @@ struct Order {
     char direction; // 'B'买, 'S'卖
 };
 
-class OrderManager {
+class OrderManager
+{
 public:
     OrderManager();
     virtual ~OrderManager();

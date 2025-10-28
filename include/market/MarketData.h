@@ -13,7 +13,8 @@ extern SpscQueue<MdPacket> g_mdQueue;   // 声明对象
 class Strategy;
 class OrderManager;
 class RiskManager;
-class MarketData {
+class MarketData
+{
 public:
     explicit MarketData(std::unique_ptr<DataStore> store);
     ~MarketData();

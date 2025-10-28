@@ -3,6 +3,7 @@
 #include "Strategy.h"
 #include "OrderManager.h"
 #include "RiskManager.h"
+#include "KlineBuilder.h"
 
 #include <spdlog/spdlog.h>
 #include <chrono>
@@ -32,6 +33,7 @@ struct MarketData::Impl
     std::shared_ptr<Strategy> strategy;
     std::shared_ptr<OrderManager> orderManager;
     std::shared_ptr<RiskManager> riskManager;
+    std::shared_ptr<KlineBuilder> kbuilder = std::make_shared<KlineBuilder>();
 };
 
 void MarketData::Impl::worker()
@@ -69,6 +71,11 @@ void MarketData::Impl::on_depth(const CThostFtdcDepthMarketDataField& t)
     if (strategy)
     {
         strategy->onTick(tick.instrument, tick.price);
+    }
+
+    if(kbuilder)
+    {
+        kbuilder->onTick(tick);
     }
 }
 
