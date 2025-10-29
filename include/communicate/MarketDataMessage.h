@@ -120,6 +120,6 @@ struct InstrCoreInfo
     double closeFeeByMoney = 0.0;       // 平仓手续费
     char   optionType = '\0';           // 'C'/'P'，期货为 0
     double strikePrice = 0.0;           // 期权执行价
-    bool   isTrading = false;           // 是否可交易
+    int   isTrading = 0;           // 是否可交易
     int    maxOrderVolume = 0;          // 限价单最大手数
 };

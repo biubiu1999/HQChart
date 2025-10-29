@@ -4,6 +4,7 @@
 
 #include <memory>
 
+class MarketData;
 class TradeEnginePrivate;
 class TradeEngine
 {
@@ -11,7 +12,9 @@ public:
     TradeEngine();
     ~TradeEngine();
 
-    void setConfig(const std::shared_ptr<Config>& cfg);
+    void SetConfig(const std::shared_ptr<Config>& cfg);
+    void SetMarketData(const std::shared_ptr<MarketData>& md);
+
     void Init();
     void start();
     void stop();

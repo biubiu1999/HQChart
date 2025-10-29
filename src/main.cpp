@@ -46,7 +46,8 @@ int main()
     marketData->start();
 
     std::unique_ptr<TradeEngine> engine = std::make_unique<TradeEngine>();
-    engine->setConfig(cfg);
+    engine->SetConfig(cfg);
+    engine->SetMarketData(marketData);
     engine->Init();
 
     std::unique_ptr<BacktestEngine> backtest = std::make_unique<BacktestEngine>();

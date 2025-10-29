@@ -149,7 +149,7 @@ void MarketData::Impl::OnDepth(const CThostFtdcDepthMarketDataField& t)
 {
     // 1. 清洗：过滤无效价量
     if (t.LastPrice <= 0.0 || t.Volume < 0) {
-        SPDLOG_WARN("Invalid tick {} price={} volume={}",
+        spdlog::warn("Invalid tick {} price={} volume={}",
             t.InstrumentID, t.LastPrice, t.Volume);
         return;
     }
@@ -208,9 +208,10 @@ void MarketData::Impl::Transform(const CThostFtdcDepthMarketDataField& d, Future
     tick.bid_volume5 = d.BidVolume5;
     tick.ask_price5 = NormalizePrice(d.AskPrice5);
     tick.ask_volume5 = d.AskVolume5;
-    if (m_instruments.find(tick.instrument) != m_instruments.end())
+    const auto& it = m_instruments.find(tick.instrument);
+    if (it != m_instruments.end())
     {
-        tick.aver_price = d.AveragePrice/m_instruments[tick.instrument].volumeMultiple;
+        tick.aver_price = d.AveragePrice/it->second.volumeMultiple;
     }
 }
 
@@ -225,7 +226,7 @@ inline void MarketData::Impl::RecvInstrumentInfo(const CThostFtdcInstrumentField
     core.underlyingID = f.UnderlyingInstrID;
     core.volumeMultiple = SafeInt(f.VolumeMultiple, 1);
     core.priceTick = NormalizePrice(f.PriceTick);
-    core.isTrading = f.IsTrading == '1';
+    core.isTrading = f.IsTrading;
     core.maxOrderVolume = SafeInt(f.MaxLimitOrderVolume);
     core.optionType = f.OptionsType;          // 'C'/'P' 或 0
     core.strikePrice = NormalizePrice(f.StrikePrice);
@@ -235,11 +236,11 @@ inline void MarketData::Impl::RecvInstrumentInfo(const CThostFtdcInstrumentField
     // core.closeFeeByMoney = NormalizePrice(c->CloseRatioByMoney);
     if (core.productClass == '1')
     {
-        SPDLOG_INFO("Future {}.{} vm:{} price tick:{:.2f} trading:{}", core.exchangeID.c_str(), core.instrumentID.c_str(), core.volumeMultiple, core.priceTick, core.isTrading);
+        SPDLOG_DEBUG("Future {}.{} vm:{} price tick:{:.2f} trading:{}", core.exchangeID.c_str(), core.instrumentID.c_str(), core.volumeMultiple, core.priceTick, core.isTrading);
     }
     else if (core.productClass == '2')
     {
-        SPDLOG_INFO("Option {}.{} vm:{} price tick:{:.2f} trading:{}", core.exchangeID.c_str(), core.instrumentID.c_str(), core.volumeMultiple, core.priceTick, core.isTrading);
+        SPDLOG_DEBUG("Option {}.{} vm:{} price tick:{:.2f} trading:{}", core.exchangeID.c_str(), core.instrumentID.c_str(), core.volumeMultiple, core.priceTick, core.isTrading);
     }
 
     m_instruments.insert({ core.instrumentID, core });
@@ -252,7 +253,10 @@ MarketData::MarketData(std::unique_ptr<DataStore> s)
     d->m_store = std::move(s);
 }
 
-MarketData::~MarketData() { stop(); }
+MarketData::~MarketData() 
+{
+    stop();
+}
 
 void MarketData::setStrategy(std::shared_ptr<Strategy> s)
 {

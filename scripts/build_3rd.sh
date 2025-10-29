@@ -63,7 +63,6 @@ build_spdlog () {
     -DSPDLOG_BUILD_SHARED=OFF \
     -DSPDLOG_BUILD_EXAMPLE=OFF \
     -DSPDLOG_INSTALL=ON \
-    -DSPDLOG_ENABLE_SOURCE_LOCATION=ON \
     -DCMAKE_INSTALL_LIBDIR=lib
 }
 
@@ -79,7 +78,7 @@ build_libzmq () {
 
 # 3) 拷贝 cppzmq 头文件到本工程 include/ 目录
 copy_cppzmq_headers () {
-  echo -e "${YELLOW}===== Copy cppzmq headers =====${NC}"
+  echo -e "${GREEN}===== Copy cppzmq headers =====${NC}"
   local SRC="${ROOT_3RD}/cppzmq"
   local DST="${PROJECT_ROOT}/3rd/install/libzmq/include"
   mkdir -p "${DST}"
@@ -98,7 +97,7 @@ build_c_questdb_client () {
 
   local PREFIX="${INSTALL_PREFIX}/questdb_client"
   mkdir -p "${PREFIX}/include" "${PREFIX}/lib" "${PREFIX}/bin" "${PREFIX}/cmake"
-  echo -e "${RED}===== questdb client build finish =====${NC}"
+  echo -e "${GREEN}===== questdb client build finish =====${NC}"
 
   [[ -d "${SRC}/include" ]] && cp -r "${SRC}/include/." "${PREFIX}/include/"
   case "${OSTYPE:-}" in
@@ -118,14 +117,18 @@ build_c_questdb_client () {
 build_libpqxx () {
   local extra=()
   case "${OSTYPE:-}" in
-    msys*|cygwin*|win32*) [[ -n "${PG_DIR:-}" ]] && extra=(-DPostgreSQL_ROOT="${PG_DIR}") ;;
+    msys*|cygwin*|win32*)
+      [[ -n "${PG_DIR:-}" ]] && extra=(-DPostgreSQL_ROOT="${PG_DIR}")
+      # 屏蔽 STL4038：强制 C++20
+      extra+=(-DCMAKE_CXX_STANDARD=20 -DCMAKE_CXX_STANDARD_REQUIRED=ON)
+      ;;
   esac
   cmake_build_install "${ROOT_3RD}/libpqxx" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/libpqxx" \
     -DSKIP_BUILD_TEST=ON \
     -DCMAKE_INSTALL_LIBDIR=lib \
-    -DPostgreSQL_ROOT="D:/Program Files/PostgreSQL"
+    -DPostgreSQL_ROOT="D:/Program Files/PostgreSQL" \
     "${extra[@]}"
 }
 

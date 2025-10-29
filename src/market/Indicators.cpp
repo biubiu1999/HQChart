@@ -1,99 +1,111 @@
+// Indicators.cpp
 #include "Indicators.h"
-
 #include <numeric>
 #include <algorithm>
+#include <stdexcept>
 
-/*-------------- 基础 --------------*/
-double Indicators::MA(const std::vector<double>& v, int n)
-{
+/*-------------- 工具：把 Bar 数组抽成 TA-Lib 需要的一维 vector --------------*/
+template <typename F>
+static std::vector<double> extract(const Bar* bars, size_t count, F&& field) {
+    std::vector<double> v(count);
+    for (size_t i = 0; i < count; ++i) v[i] = field(bars[i]);
+    return v;
+}
+
+/*-------------- 基础：MA --------------*/
+double Indicators::MA(const std::vector<double>& v, int n) {
     if (v.size() < static_cast<size_t>(n)) return std::nan("");
-    return std::accumulate(v.end() - n, v.end(), 0.0) / n;
+    std::vector<double> out(v.size());
+    int beg = 0, nb = 0;
+    TA_MA(0, v.size() - 1, v.data(), n, TA_MAType_SMA, &beg, &nb, out.data());
+    return nb > 0 ? out[beg + nb - 1] : std::nan("");
 }
 
-double Indicators::EMA(const std::vector<double>& v, int n, double prev_ema)
-{
+/*-------------- EMA --------------*/
+double Indicators::EMA(const std::vector<double>& v, int n, double prev_ema) {
     if (v.empty()) return std::nan("");
-    double k = 2.0 / (n + 1);
-    double ema = std::isnan(prev_ema) ? v.front() : prev_ema;
-    size_t start = std::isnan(prev_ema) ? 1 : v.size() - 1;
-    for (size_t i = start; i < v.size(); ++i)
-        ema = v[i] * k + ema * (1 - k);
-    return ema;
+    std::vector<double> out(v.size());
+    int beg = 0, nb = 0;
+    TA_EMA(0, v.size() - 1, v.data(), n, &beg, &nb, out.data());
+    return nb > 0 ? out[beg + nb - 1] : std::nan("");
 }
 
-std::array<double, 3> Indicators::MACD(const std::vector<double>& c, int fast, int slow, int signal)
-{
-    double ema12 = EMA(c, fast);
-    double ema26 = EMA(c, slow);
-    double dif = ema12 - ema26;
-    static thread_local double dea = dif;
-    dea = EMA(std::vector<double>{dif}, signal, dea);
-    double macd = (dif - dea) * 2;
-    return { dif, dea, macd };
+/*-------------- MACD --------------*/
+std::array<double, 3> Indicators::MACD(const std::vector<double>& c, int fast, int slow, int signal) {
+    if (c.size() < static_cast<size_t>(slow + signal)) return { std::nan(""), std::nan(""), std::nan("") };
+    std::vector<double> dif(c.size()), dea(c.size()), macd(c.size());
+    int beg = 0, nb = 0;
+    TA_MACD(0, c.size() - 1, c.data(), fast, slow, signal, &beg, &nb, dif.data(), dea.data(), macd.data());
+    if (nb == 0) return { std::nan(""), std::nan(""), std::nan("") };
+    size_t idx = beg + nb - 1;
+    return { dif[idx], dea[idx], macd[idx] };
 }
 
-double Indicators::RSI(const std::vector<double>& c, int n)
-{
+/*-------------- RSI --------------*/
+double Indicators::RSI(const std::vector<double>& c, int n) {
     if (c.size() < static_cast<size_t>(n + 1)) return std::nan("");
-    double g = 0, l = 0;
-    for (int i = 1; i <= n; ++i) {
-        double ch = c[c.size() - n + i] - c[c.size() - n + i - 1];
-        if (ch > 0) g += ch; else l -= ch;
-    }
-    double rs = g / (l + 1e-9);
-    return 100.0 - 100.0 / (1 + rs);
+    std::vector<double> out(c.size());
+    int beg = 0, nb = 0;
+    TA_RSI(0, c.size() - 1, c.data(), n, &beg, &nb, out.data());
+    return nb > 0 ? out[beg + nb - 1] : std::nan("");
 }
 
 /*-------------- KDJ --------------*/
-std::array<double, 3> Indicators::KDJ(const Bar* bars, size_t count, int n)
-{
+std::array<double, 3> Indicators::KDJ(const Bar* bars, size_t count, int n) {
     if (count < static_cast<size_t>(n)) return { std::nan(""), std::nan(""), std::nan("") };
-    double low = std::numeric_limits<double>::max(), high = 0;
-    for (size_t i = count - n; i < count; ++i) {
-        low = std::min(low, bars[i].low);
-        high = std::max(high, bars[i].high);
-    }
-    double rsv = (bars[count - 1].close - low) / (high - low + 1e-9) * 100;
-    static thread_local double k = 50, d = 50;
-    k = 2.0 / 3 * k + 1.0 / 3 * rsv;
-    d = 2.0 / 3 * d + 1.0 / 3 * k;
-    double j = 3 * k - 2 * d;
-    return { k, d, j };
+
+    auto high = extract(bars, count, [](const Bar& b) { return b.high; });
+    auto low = extract(bars, count, [](const Bar& b) { return b.low; });
+    auto close = extract(bars, count, [](const Bar& b) { return b.close; });
+
+    std::vector<double> k(count), d(count);
+    int beg = 0, nb = 0;
+
+    // 正确调用：12 参数
+    TA_STOCHF(0, static_cast<int>(count - 1),
+        high.data(), low.data(), close.data(),
+        n,                       // fastK period
+        TA_MAType_SMA,           // method for D
+        TA_MAType_DEMA,          // fastD period（常用 3）
+        &beg, &nb,
+        k.data(), d.data());
+
+    if (nb == 0) return { std::nan(""), std::nan(""), std::nan("") };
+    size_t idx = beg + nb - 1;
+    double kj = 3 * k[idx] - 2 * d[idx];
+    return { k[idx], d[idx], kj };
 }
 
 /*-------------- BOLL --------------*/
 std::array<double, 3> Indicators::BOLL(const std::vector<double>& c, int n, int k) {
-    double m = MA(c, n);
-    if (std::isnan(m)) return { m, m, m };
-    double sum = 0;
-    for (size_t i = c.size() - n; i < c.size(); ++i)
-        sum += (c[i] - m) * (c[i] - m);
-    double sigma = std::sqrt(sum / n);
-    return { m, m + k * sigma, m - k * sigma };
+    if (c.size() < static_cast<size_t>(n)) return { std::nan(""), std::nan(""), std::nan("") };
+    std::vector<double> middle(c.size()), upper(c.size()), lower(c.size());
+    int beg = 0, nb = 0;
+    TA_BBANDS(0, c.size() - 1, c.data(), n, k, k, TA_MAType_SMA, &beg, &nb, upper.data(), middle.data(), lower.data());
+    if (nb == 0) return { std::nan(""), std::nan(""), std::nan("") };
+    size_t idx = beg + nb - 1;
+    return { middle[idx], upper[idx], lower[idx] };
 }
 
 /*-------------- ATR --------------*/
 double Indicators::ATR(const Bar* bars, size_t count, int n) {
-    if (count < 2) return std::nan("");
-    std::vector<double> tr;
-    for (size_t i = 1; i < count; ++i) {
-        double x1 = bars[i].high - bars[i].low;
-        double x2 = std::fabs(bars[i].high - bars[i - 1].close);
-        double x3 = std::fabs(bars[i].low - bars[i - 1].close);
-        tr.push_back(std::max({ x1, x2, x3 }));
-    }
-    return EMA(tr, n);
+    if (count < static_cast<size_t>(n + 1)) return std::nan("");
+    auto high = extract(bars, count, [](const Bar& b) { return b.high; });
+    auto low = extract(bars, count, [](const Bar& b) { return b.low; });
+    auto close = extract(bars, count, [](const Bar& b) { return b.close; });
+    std::vector<double> out(count);
+    int beg = 0, nb = 0;
+    TA_ATR(0, count - 1, high.data(), low.data(), close.data(), n, &beg, &nb, out.data());
+    return nb > 0 ? out[beg + nb - 1] : std::nan("");
 }
 
 /*-------------- OBV --------------*/
 double Indicators::OBV(const std::vector<double>& close, const std::vector<double>& vol) {
     if (close.size() != vol.size() || close.empty()) return std::nan("");
-    double obv = 0;
-    for (size_t i = 1; i < close.size(); ++i) {
-        if (close[i] > close[i - 1]) obv += vol[i];
-        else if (close[i] < close[i - 1]) obv -= vol[i];
-    }
-    return obv;
+    std::vector<double> out(close.size());
+    int beg = 0, nb = 0;
+    TA_OBV(0, close.size() - 1, close.data(), vol.data(), &beg, &nb, out.data());
+    return nb > 0 ? out[beg + nb - 1] : std::nan("");
 }
 
 /*-------------- VWAP --------------*/
@@ -104,36 +116,28 @@ double Indicators::VWAP(const Bar* bars, size_t count) {
         pv += tp * bars[i].vol;
         v += bars[i].vol;
     }
-    return v ? pv / v : std::nan("");
+    return v ? pv / v : std::nan("");   // TA-Lib 无 VWAP，沿用原实现
 }
 
 /*-------------- ADX --------------*/
 std::array<double, 3> Indicators::ADX(const Bar* bars, size_t count, int n) {
-    if (count < 2 * n + 1) return { std::nan(""), std::nan(""), std::nan("") };
-    std::vector<double> dm_p, dm_m, tr;
-    for (size_t i = 1; i < count; ++i) {
-        double hp = bars[i].high - bars[i - 1].high;
-        double lp = bars[i - 1].low - bars[i].low;
-        dm_p.push_back(hp > lp ? std::max(hp, 0.0) : 0.0);
-        dm_m.push_back(lp > hp ? std::max(lp, 0.0) : 0.0);
-        double trv = std::max({ bars[i].high - bars[i].low,
-                               std::fabs(bars[i].high - bars[i - 1].close),
-                               std::fabs(bars[i].low - bars[i - 1].close) });
-        tr.push_back(trv);
-    }
-    double atr = EMA(tr, n);
-    double pdi = 100.0 * EMA(dm_p, n) / atr;
-    double mdi = 100.0 * EMA(dm_m, n) / atr;
-    double dx = 100.0 * std::fabs(pdi - mdi) / (pdi + mdi + 1e-9);
-    static thread_local double adx = dx;
-    adx = EMA(std::vector<double>{dx}, n, adx);
-    return { adx, pdi, mdi };
+    if (count < static_cast<size_t>(2 * n + 1)) return { std::nan(""), std::nan(""), std::nan("") };
+    auto high = extract(bars, count, [](const Bar& b) { return b.high; });
+    auto low = extract(bars, count, [](const Bar& b) { return b.low; });
+    auto close = extract(bars, count, [](const Bar& b) { return b.close; });
+    std::vector<double> outADX(count), outPDI(count), outMDI(count);
+    int beg = 0, nb = 0;
+    TA_ADX(0, count - 1, high.data(), low.data(), close.data(), n, &beg, &nb, outADX.data());
+    TA_PLUS_DI(0, count - 1, high.data(), low.data(), close.data(), n, &beg, &nb, outPDI.data());
+    TA_MINUS_DI(0, count - 1, high.data(), low.data(), close.data(), n, &beg, &nb, outMDI.data());
+    if (nb == 0) return { std::nan(""), std::nan(""), std::nan("") };
+    size_t idx = beg + nb - 1;
+    return { outADX[idx], outPDI[idx], outMDI[idx] };
 }
 
 /*-------------- 期权 IV 加权 --------------*/
-double Indicators::IV(const Bar* bars, size_t count)
-{
-    return VWAP(bars, count);   // Bar 里 iv 已加权，复用 VWAP 逻辑
+double Indicators::IV(const Bar* bars, size_t count) {
+    return VWAP(bars, count);   // Bar::iv 已加权，复用 VWAP
 }
 
 /*-------------- 期权 Skew --------------*/

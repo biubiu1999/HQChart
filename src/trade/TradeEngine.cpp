@@ -321,6 +321,11 @@ void TradeEnginePrivate::OnQryInstrument(const char* msg, const std::size_t msgL
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInstrumentField*>(msg);
 
+    if (!m_marketData) {
+        SPDLOG_ERROR("m_marketData is null when handling qryinstrument");
+        return;
+    }
+
     m_marketData->OnQryInstrument(*ptr);
 }
 
@@ -430,11 +435,16 @@ TradeEngine:: ~TradeEngine()
 }
 
 
-void TradeEngine::setConfig(const shared_ptr<Config>& cfg)
+void TradeEngine::SetConfig(const shared_ptr<Config>& cfg)
 {
     d->m_cfg = cfg;
     d->m_MdApi->SetConfig(cfg);
     d->m_TraderApi->SetConfig(cfg);
+}
+
+void TradeEngine::SetMarketData(const std::shared_ptr<MarketData>& md)
+{
+    d->m_marketData = md;
 }
 
 void TradeEngine::Init()
