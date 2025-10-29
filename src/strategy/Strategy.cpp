@@ -15,17 +15,17 @@ Strategy::~Strategy()
 {
 }
 
-void Strategy::setOrderManager(std::shared_ptr<OrderManager> om)
+void Strategy::SetOrderManager(std::shared_ptr<OrderManager> om)
 {
-    orderManager_ = om;
+    m_orderManager = om;
 }
 
-void Strategy::setRiskManager(std::shared_ptr<RiskManager> rm)
+void Strategy::SetRiskManager(std::shared_ptr<RiskManager> rm)
 {
-    riskManager_ = rm;
+    m_riskManager = rm;
 }
 
-void Strategy::onTick(const std::string& instrument, double price)
+void Strategy::OnTick(const std::string& instrument, double price)
 {
     static std::unordered_map<std::string, double> lastPrice;
     static std::mutex m;
@@ -43,7 +43,7 @@ void Strategy::onTick(const std::string& instrument, double price)
 
         lastPrice[instrument] = price;
 
-        if (shouldBuy && orderManager_ && riskManager_) {
+        if (shouldBuy && m_orderManager && m_riskManager) {
             // 构造订单（示例：市价/限价参见 Order 结构）
             Order o;
             o.instrument = instrument;
@@ -52,18 +52,18 @@ void Strategy::onTick(const std::string& instrument, double price)
             o.direction = 'B';
 
             // 风控检查
-            if (!riskManager_->checkOrder(o.price, o.volume)) {
+            if (!m_riskManager->checkOrder(o.price, o.volume)) {
                 SPDLOG_WARN("Strategy::onTick 风控拒绝订单 {} @ {} x{}", instrument, o.price, o.volume);
                 return;
             }
 
             SPDLOG_INFO("Strategy::onTick 下单请求 {} @ {} x{}", instrument, o.price, o.volume);
-            orderManager_->sendOrder(o);
+            m_orderManager->sendOrder(o);
         }
     }
 }
 
-void Strategy::onOrderFilled(int orderId)
+void Strategy::OnOrderFilled(int orderId)
 {
     SPDLOG_INFO("Strategy::onOrderFilled orderId={}", orderId);
     // 用户策略收到成交回报后的业务处理（更新持仓、日志等）

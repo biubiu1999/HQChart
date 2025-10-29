@@ -1142,10 +1142,14 @@ void CTPTraderApi::QryAccount()
 
 void CTPTraderApi::QryInstrument(const std::string& instrument)
 {
+    static int reqID = 10000;
+
     CThostFtdcQryInstrumentField req{};
     if (!instrument.empty())
+    {
         strncpy(req.InstrumentID, instrument.c_str(), sizeof(req.InstrumentID) - 1);
-    static int reqID = 10000;
+    }
+
     m_api->ReqQryInstrument(&req, ++reqID);
 }
 

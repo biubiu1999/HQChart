@@ -4,7 +4,8 @@
 #include <cmath>
 #include <limits>
 
-struct Bar {
+struct Bar
+{
     int64_t ts_open = 0;
     double  open = 0;
     double  high = 0;

@@ -9,6 +9,7 @@
 #include <type_traits>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 
 
 struct alignas(64) MdPacket
@@ -22,7 +23,8 @@ struct alignas(64) MdPacket
 
 // 零拷贝 buffer
 template<typename T>
-struct RawHolder {
+struct RawHolder
+{
     static_assert(std::is_trivially_copyable_v<T>,
         "RawHolder: T must be trivially copyable");
     inline static thread_local std::array<std::byte, sizeof(T)> tl_buf;
@@ -100,4 +102,24 @@ struct FutureTick
     double      ask_price5;         // 卖五价
     int         ask_volume5;        // 买五量
     double      aver_price;         // 均价
+};
+
+// 精简后的合约静态信息
+struct InstrCoreInfo
+{
+    std::string instrumentID;           // 合约代码
+    std::string exchangeID;             // 交易所
+    // 产品类型 '1'-期货 '2'-期权 '3'-组合 '4'-即期 '5'-期转现 '6'-延期
+    char   productClass = '\0';
+    std::string underlyingID;           // 期权标的（期货为空）
+    int    volumeMultiple = 1;          // 1 手 = 多少股/吨/张
+    double priceTick = 0.0;             // 最小跳动
+    double longMarginRatio = 0.0;       // 公司多头保证金率（已含上浮）
+    double shortMarginRatio = 0.0;      // 公司空头保证金率
+    double openFeeByMoney = 0.0;        // 开仓手续费（金额比例）
+    double closeFeeByMoney = 0.0;       // 平仓手续费
+    char   optionType = '\0';           // 'C'/'P'，期货为 0
+    double strikePrice = 0.0;           // 期权执行价
+    bool   isTrading = false;           // 是否可交易
+    int    maxOrderVolume = 0;          // 限价单最大手数
 };

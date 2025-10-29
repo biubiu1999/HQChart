@@ -26,13 +26,13 @@ int main()
     std::shared_ptr<MarketData> marketData = std::make_shared<MarketData>(std::move(store));
 
     // 互相注入 / 绑定回调
-    strategy->setOrderManager(orderManager);
-    strategy->setRiskManager(riskManager);
+    strategy->SetOrderManager(orderManager);
+    strategy->SetRiskManager(riskManager);
 
     // 当 OrderManager 收到执行回报时，通知 strategy
     orderManager->setExecutionCallback([strategy](int orderId, const std::string& status) {
             if (status == "FILLED") {
-                strategy->onOrderFilled(orderId);
+                strategy->OnOrderFilled(orderId);
             }
             else {
                 SPDLOG_INFO("Order {} status {}", orderId, status);

@@ -25,6 +25,7 @@ public:
     void setStrategy(std::shared_ptr<Strategy> s);
     void setOrderManager(std::shared_ptr<OrderManager> om);
     void setRiskManager(std::shared_ptr<RiskManager> rm);
+    void OnQryInstrument(const CThostFtdcInstrumentField& info);
 
 private:
     struct Impl;

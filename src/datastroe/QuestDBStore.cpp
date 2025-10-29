@@ -62,7 +62,7 @@ void QuestDBStore::start()
             while (m_running)
             {
                 while (m_queue.Pop(tick)) write_ilp(tick);
-                std::this_thread::sleep_for(2ms);
+                std::this_thread::sleep_for(1ms);
             }
             while (m_queue.Pop(tick)) write_pg(tick);
             flush_ilp();

@@ -78,7 +78,8 @@ public:
     virtual void SetConfig(const std::shared_ptr<Config>& ptr);
     virtual void Login();
     virtual void Subscribe(const std::vector<std::string>& vecInstrId);
-
+    // 查询合约信息
+    virtual void QryInstrument(const char* instrumentId);
 private:
     CThostFtdcMdApi* m_api;
     CTPMdHandler* m_spi;

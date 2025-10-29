@@ -124,8 +124,9 @@ void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
         if (msgLen != sizeof("MdLoginSuccess") - 1) SPDLOG_WARN("收到行情登录成功消息，但消息长度不符");
 
         SPDLOG_INFO("TradeEngine::OnText 收到行情登录成功消息，开始订阅行情");
-        vector<string> instruments = { "au2512", "i2601", "SA601", "IF2512","sc2512" };
+        vector<string> instruments = { "au2512", "i2601", "SA601", "IF2512","sc2512", "au2512C1000", "au2512P856", "sc2512C480", "sc2512P450", "i2601C850", "i2601P750", "SA601C1860", "SA601P1100","IO2512-P-4700","IO2512-C-5000" };
         m_MdApi->Subscribe(instruments);
+        m_MdApi->QryInstrument("");
     }
     else if (v == "TraderConnected")
     {
@@ -146,6 +147,13 @@ void TradeEnginePrivate::OnText(const char* msg, const std::size_t msgLen)
         if (msgLen != sizeof("TraderLogin") - 1) SPDLOG_WARN("收到交易登录成功消息，但消息长度不符");
 
         SPDLOG_INFO("TradeEngine::OnText 收到交易登录成功消息");
+        m_TraderApi->QryInstrument();
+        m_TraderApi->QryAccount();
+        m_TraderApi->QryOrder();
+        m_TraderApi->QryTrade();
+        m_TraderApi->QryCommissionRate("au2512");
+        m_TraderApi->QryMarginRate("au2512");
+        m_TraderApi->QryPosition();
     }
     else
     {
@@ -313,10 +321,7 @@ void TradeEnginePrivate::OnQryInstrument(const char* msg, const std::size_t msgL
     }
     auto* ptr = reinterpret_cast<const CThostFtdcInstrumentField*>(msg);
 
-    SPDLOG_DEBUG("OnQryInstrument InstrumentID={} ProductID={} Name={}",
-        safe_str(ptr->InstrumentID),
-        safe_str(ptr->ProductID),
-        safe_str(ptr->InstrumentName));
+    m_marketData->OnQryInstrument(*ptr);
 }
 
 void TradeEnginePrivate::OnQryCommission(const char* msg, const std::size_t msgLen)
@@ -383,7 +388,7 @@ void TradeEnginePrivate::WorkThread()
     {
         if (!m_running)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
             continue;
         }
 

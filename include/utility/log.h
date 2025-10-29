@@ -49,7 +49,7 @@ void init_logger()
     auto logger = std::make_shared<spdlog::logger>("daily", sinks.begin(), sinks.end());
 
     // 日志配置
-    logger->set_level(spdlog::level::info);
-    logger->flush_on(spdlog::level::info);
+    logger->set_level(spdlog::level::trace);
+    logger->flush_on(spdlog::level::trace);
     spdlog::set_default_logger(logger);
 }
