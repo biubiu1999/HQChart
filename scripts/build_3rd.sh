@@ -4,6 +4,11 @@ set -euo pipefail
 # 颜色定义
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
+# 自动设置 PLATFORM（Windows专用，零手动）
+case "${OSTYPE:-}" in
+  msys*|cygwin*|win32*) export PLATFORM="${PLATFORM:-x64}" ;;
+esac
+
 # 参数解析
 PROJECT_ROOT=""
 BUILD_TYPE="Debug"
@@ -42,21 +47,23 @@ cmake_build_install () {
 
 clean_build () {
     echo -e "${GREEN}===== Clean 3rd submodule build dir =====${NC}"
-    local SPDLOG_BLD="${ROOT_3RD}/spdlog/build"
-    local ZMQ_BLD="${ROOT_3RD}/libzmq/build"
-    local CPPZMQ_BLD="${ROOT_3RD}/cppzmq/build"
     local PQXX_BLD="${ROOT_3RD}/libpqxx/build"
     local QDB_BLD="${ROOT_3RD}/questdb_client/build"
+    local TALIB_BLD="${ROOT_3RD}/ta-lib/build"
 
-    rm -rf "${SPDLOG_BLD}"
-    rm -rf "${ZMQ_BLD}"
-    rm -rf "${CPPZMQ_BLD}"
+
     rm -rf "${PQXX_BLD}"
     rm -rf "${QDB_BLD}"
+    rm -rf "${TALIB_BLD}"
 }
 
 # 1) spdlog
 build_spdlog () {
+  echo "====== 1. spdlog : ${BUILD_TYPE}======"
+
+  local SPDLOG_BLD="${ROOT_3RD}/spdlog/build"
+  rm -rf "${SPDLOG_BLD}"
+
   cmake_build_install "${ROOT_3RD}/spdlog" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/spdlog" \
@@ -68,6 +75,11 @@ build_spdlog () {
 
 # 2) libzmq
 build_libzmq () {
+  echo "====== 2. libzmq : ${BUILD_TYPE}======"
+
+  local ZMQ_BLD="${ROOT_3RD}/libzmq/build"
+  rm -rf "${ZMQ_BLD}"
+  
   cmake_build_install "${ROOT_3RD}/libzmq" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/libzmq" \
@@ -78,7 +90,11 @@ build_libzmq () {
 
 # 3) 拷贝 cppzmq 头文件到本工程 include/ 目录
 copy_cppzmq_headers () {
-  echo -e "${GREEN}===== Copy cppzmq headers =====${NC}"
+  echo -e "${GREEN}===== 3. Copy cppzmq headers =====${NC}"
+
+  local CPPZMQ_BLD="${ROOT_3RD}/cppzmq/build"
+  rm -rf "${CPPZMQ_BLD}"
+  
   local SRC="${ROOT_3RD}/cppzmq"
   local DST="${PROJECT_ROOT}/3rd/install/libzmq/include"
   mkdir -p "${DST}"
@@ -87,37 +103,9 @@ copy_cppzmq_headers () {
   echo -e "${GREEN}cppzmq headers copied to ${DST}${NC}"
 }
 
-build_talib()
-{    
-  :: 4. TA-Lib（C核心，零Python）
-  set "TALIB_SRC=%ROOT%/3rd/ta-lib"
-  if not exist "%TALIB_SRC%" (
-      echo [ERROR] TA-Lib source not found at %TALIB_SRC%
-      exit /b 1
-  )
-
-  echo ====== 4. TA-Lib ======
-  :: 官方 NMake（零 VS 工程）
-  cd /d "%TALIB_SRC%\make\cdr\win32\msvc"
-  nmake
-  if %errorlevel% neq 0 exit /b %errorlevel%
-
-  :: 手工 install（官方不带 install）
-  set "OUT_INC=%ROOT%/3rd/install/ta-lib/include"
-  set "OUT_LIB=%ROOT%/3rd/install/ta-lib/lib"
-  rd /s /q "%OUT_INC%" 2>nul
-  rd /s /q "%OUT_LIB%" 2>nul
-  mkdir "%OUT_INC%" "%OUT_LIB%"
-
-  :: 安装到目录
-  xcopy /Y "%TALIB_SRC%/include/*.h"  "%OUT_INC%/"
-  copy /Y "%TALIB_SRC%/lib/ta_libc_cdr.lib" "%OUT_LIB%/"
-  copy /Y "%TALIB_SRC%/lib/ta_libc_cdr.dll" "%OUT_LIB%/" 2>nul
-  cd /d "%ROOT%"
-}
-
 # 4) c-questdb-client
 build_c_questdb_client () {
+  echo -e "${GREEN}====== 4. c-questdb-client : ${BUILD_TYPE}======"
   local SRC="${ROOT_3RD}/questdb_client"
   local BLD="${SRC}/build"
   rm -rf "${BLD}"
@@ -133,7 +121,6 @@ build_c_questdb_client () {
   msys*|cygwin*|win32*)
     ls -l "${BLD}"/questdb_client.*
     [[ -f "${BLD}/questdb_client.lib" ]] && cp -f "${BLD}/questdb_client.lib" "${PREFIX}/lib/"
-    cp -f "${PROJECT_ROOT}/scripts/QuestDBClientConfig.cmake" "${PREFIX}/cmake/"
     ;;
   *)
     ls -l "${BLD}"/libquestdb_client.*
@@ -144,6 +131,7 @@ build_c_questdb_client () {
 
 # 5) libpqxx
 build_libpqxx () {
+  echo -e "${GREEN}====== 5. libpqxx : ${BUILD_TYPE}======"
   local extra=()
   case "${OSTYPE:-}" in
     msys*|cygwin*|win32*)
@@ -161,6 +149,43 @@ build_libpqxx () {
     "${extra[@]}"
 }
 
+build_talib () {
+  echo -e "${GREEN}====== 6. TA-Lib : ${BUILD_TYPE} ======"
+  local TALIB_SRC="${PROJECT_ROOT}/3rd/ta-lib"
+  [[ -d "$TALIB_SRC" ]] || { echo "[ERROR] TA-Lib source not found at $TALIB_SRC"; return 1; }
+
+  # 绝对路径前缀（Windows 建议转成类似 C:/path 形式，避免空格与反斜杠问题）
+  local PREFIX
+  if command -v cygpath >/dev/null 2>&1; then
+    PREFIX="$(cygpath -m "${INSTALL_PREFIX}/ta-lib")"
+  else
+    PREFIX="$(cd "${INSTALL_PREFIX}" && pwd)/ta-lib"
+  fi
+
+  local BDIR="${BUILD_ROOT:-${PROJECT_ROOT}/build}/ta-lib-${BUILD_TYPE}"
+  rm -rf "$BDIR"
+
+  cmake -S "$TALIB_SRC" -B "$BDIR" \
+    -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
+    -DCMAKE_INSTALL_PREFIX:PATH="${PREFIX}" \
+    -DBUILD_SHARED_LIBS=ON \
+    -DBUILD_DEV_TOOLS=OFF
+
+  # Visual Studio/Ninja 多配置生成器需要 --config；单配置可忽略
+  cmake --build "$BDIR" --config "${BUILD_TYPE}"
+  cmake --install "$BDIR" --config "${BUILD_TYPE}" --prefix "${PREFIX}"
+}
+
+
+build_quantlib () {
+  echo -e "${GREEN}====== 7. quantlib : ${BUILD_TYPE}======"
+  cmake_build_install "${ROOT_3RD}/quantlib" \
+    -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}/install" \
+    -DBUILD_SHARED_LIBS=ON \
+    -DBUILD_TEST_SUITE=OFF \
+    -DBUILD_EXAMPLES=OFF \
+    -DBUILD_PYTHON=OFF          # 关闭 Python，只留 C++
+}
 
 clean_build
 # 按序执行
@@ -169,6 +194,7 @@ build_libzmq
 copy_cppzmq_headers
 build_c_questdb_client
 build_libpqxx
-
+build_talib
+build_quantlib
 
 echo -e "${GREEN}===== 3rd-party install & header copy finished =====${NC}"

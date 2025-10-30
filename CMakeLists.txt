@@ -59,10 +59,11 @@ source_group(TREE ${CMAKE_CURRENT_LIST_DIR}/src
 
 # CMAKE_PREFIX_PATH
 list(APPEND CMAKE_PREFIX_PATH
-  "${CMAKE_CURRENT_LIST_DIR}/3rd/install/spdlog"
-  "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq"
-  "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libpqxx"
-  "${CMAKE_CURRENT_LIST_DIR}/3rd/install/questdb_client"
+    "${CMAKE_CURRENT_LIST_DIR}/cmake"
+    "${CMAKE_CURRENT_LIST_DIR}/3rd/install/spdlog"
+    "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libzmq"
+    "${CMAKE_CURRENT_LIST_DIR}/3rd/install/libpqxx"
+    "${CMAKE_CURRENT_LIST_DIR}/3rd/install/ta-lib"
 )
 
 if(WIN32 AND NOT PostgreSQL_ROOT)
@@ -72,10 +73,11 @@ endif()
 
 # ---------------- 依赖（仅 CONFIG 模式） ----------------
 find_package(spdlog CONFIG REQUIRED)
-find_package(ZeroMQ CONFIG REQUIRED)   # 仅 CONFIG，无兜底
+find_package(ZeroMQ CONFIG REQUIRED)
 find_package(PostgreSQL REQUIRED)
 find_package(libpqxx CONFIG REQUIRED)
 find_package(QuestDBClient CONFIG REQUIRED)
+find_package(TALib CONFIG REQUIRED)
 
 # CTP
 set(CTP_ROOT "${CMAKE_CURRENT_LIST_DIR}/3rd/ctp")
@@ -85,22 +87,11 @@ set(CTP_LIB_DIR "${CTP_ROOT}/lib" CACHE PATH "Directory containing CTP libraries
 add_library(CTP_headers INTERFACE)
 target_include_directories(CTP_headers INTERFACE "${CTP_INCLUDE_DIR}")
 
-# TA-Lib
-set(TALIB_ROOT "${CMAKE_CURRENT_LIST_DIR}/3rd/ta-lib")
-set(TALIB_INCLUDE_DIR "${TALIB_ROOT}/include")
-set(TALIB_LIB_DIR "${TALIB_ROOT}/static_lib" CACHE PATH "Directory containing TALib libraries")
-
-add_library(TALib_headers INTERFACE)
-target_include_directories(TALib_headers INTERFACE "${TALIB_INCLUDE_DIR}")
-
 set(_ctp_libs)
-set(_talib_libs)
 if(WIN32)
     file(GLOB _ctp_lib_files "${CTP_LIB_DIR}/*.lib")
-    file(GLOB _talib_lib_files "${TALIB_LIB_DIR}/*.lib")
 else()
     file(GLOB _ctp_lib_files "${CTP_LIB_DIR}/*.so")
-    file(GLOB _talib_lib_files "${TALIB_LIB_DIR}/*.so")
 endif()
 
 
@@ -111,13 +102,6 @@ else()
   message(WARNING "未在 ${CTP_LIB_DIR} 找到 CTP 库文件（*.lib/*.so/*.dylib）。如需指定，请设置 -DCTP_LIB_DIR=<path>")
 endif()
 
-if(_talib_lib_files)
-    add_library(TALib_libgroup INTERFACE)
-    target_link_libraries(TALib_libgroup INTERFACE ${_talib_lib_files})
-else()
-    message(WARNING "未在 ${TALIB_LIB_DIR} 找到 TALib 库文件（*.lib/*.so/*.dylib）。如需指定，请设置 -DTALIB_LIB_DIR=<path>")
-endif()
-
 # ---------------- 链接 ----------------
 target_link_libraries(${PROJECT_NAME}
   PRIVATE
@@ -126,14 +110,14 @@ target_link_libraries(${PROJECT_NAME}
     libpqxx::pqxx
     PostgreSQL::PostgreSQL
     QuestDB::client
+    TALib::TALib
     CTP_headers
     CTP_libgroup
-    TALib_headers
-    TALib_libgroup
     UserEnv          # GetUserProfileDirectoryW
     Ntdll            # Nt*/Zw* 系列（MSVC 自带 ntdll.lib）
     Advapi32         # 其他可能用到的系统库
 )
+message(STATUS "${PROJECT_NAME} links: ${_links}")
 
 # Windows 自动复制运行时 DLL
 if(WIN32)
@@ -192,12 +176,6 @@ install(DIRECTORY "${CTP_ROOT}/bin/x64/"
         DESTINATION "${_RUN_DIR}"
         FILES_MATCHING PATTERN "*.dll"
         PATTERN "*/" EXCLUDE)
-
-# # 4. TALib（有就拷，没有也不报错）
-# install(DIRECTORY "${TALIB_ROOT}/bin/"
-#         DESTINATION "${_RUN_DIR}"
-#         FILES_MATCHING PATTERN "*.dll"
-#         PATTERN "*/" EXCLUDE)
 
 # 原有 install 命令保持不变
 install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION "${_RUN_DIR}")
