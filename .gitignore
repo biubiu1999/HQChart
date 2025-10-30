@@ -9,3 +9,6 @@ build/
 3rd/libzmq/build
 3rd/questdb_client/build
 3rd/spdlog/build
+3rd/hqchart
+3rd/lightweight-charts
+3rd/quantlib

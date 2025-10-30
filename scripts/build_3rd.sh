@@ -87,6 +87,35 @@ copy_cppzmq_headers () {
   echo -e "${GREEN}cppzmq headers copied to ${DST}${NC}"
 }
 
+build_talib()
+{    
+  :: 4. TA-Lib（C核心，零Python）
+  set "TALIB_SRC=%ROOT%/3rd/ta-lib"
+  if not exist "%TALIB_SRC%" (
+      echo [ERROR] TA-Lib source not found at %TALIB_SRC%
+      exit /b 1
+  )
+
+  echo ====== 4. TA-Lib ======
+  :: 官方 NMake（零 VS 工程）
+  cd /d "%TALIB_SRC%\make\cdr\win32\msvc"
+  nmake
+  if %errorlevel% neq 0 exit /b %errorlevel%
+
+  :: 手工 install（官方不带 install）
+  set "OUT_INC=%ROOT%/3rd/install/ta-lib/include"
+  set "OUT_LIB=%ROOT%/3rd/install/ta-lib/lib"
+  rd /s /q "%OUT_INC%" 2>nul
+  rd /s /q "%OUT_LIB%" 2>nul
+  mkdir "%OUT_INC%" "%OUT_LIB%"
+
+  :: 安装到目录
+  xcopy /Y "%TALIB_SRC%/include/*.h"  "%OUT_INC%/"
+  copy /Y "%TALIB_SRC%/lib/ta_libc_cdr.lib" "%OUT_LIB%/"
+  copy /Y "%TALIB_SRC%/lib/ta_libc_cdr.dll" "%OUT_LIB%/" 2>nul
+  cd /d "%ROOT%"
+}
+
 # 4) c-questdb-client
 build_c_questdb_client () {
   local SRC="${ROOT_3RD}/questdb_client"
