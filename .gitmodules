@@ -13,3 +13,6 @@
 [submodule "libpqxx"]
 	path = 3rd/libpqxx
 	url = https://github.com/biubiu1999/libpqxx.git
+[submodule "3rd/ta-lib"]
+	path = 3rd/ta-lib
+	url = https://github.com/biubiu1999/ta-lib.git
