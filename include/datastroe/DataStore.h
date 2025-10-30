@@ -11,8 +11,8 @@ public:
     virtual ~DataStore() = default;
     virtual void start() = 0;
     virtual void stop() = 0;
-    virtual void write(const FutureTick& tick) = 0;          // 实时写
-    virtual std::vector<FutureTick> read(std::string_view instrument, int64_t start_ns, int64_t end_ns) = 0;
+    virtual void write(const Tick& tick) = 0;          // 实时写
+    virtual std::vector<Tick> read(std::string_view instrument, int64_t start_ns, int64_t end_ns) = 0;
 };
 
 // 工厂函数

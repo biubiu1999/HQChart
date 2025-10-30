@@ -4,7 +4,8 @@
 
 KlineBuilder::KlineBuilder(uint64_t interval_ms) : interval_(interval_ms) {}
 
-void KlineBuilder::OnTick(const FutureTick& t) {
+void KlineBuilder::OnTick(const Tick& t)
+{
     int64_t aligned = (t.ts_ns / interval_) * interval_;
     if (aligned != cur_start_) [[unlikely]] {
         cur_start_ = aligned;

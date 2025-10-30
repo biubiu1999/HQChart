@@ -58,7 +58,7 @@ void QuestDBStore::start()
     /* ---------- 3. 启动落盘线程 ---------- */
     m_thread = std::thread([this]
         {
-            FutureTick tick;
+            Tick tick;
             while (m_running)
             {
                 while (m_queue.Pop(tick)) write_ilp(tick);
@@ -86,14 +86,14 @@ void QuestDBStore::stop()
 }
 
 /* -------------------- 写接口 -------------------- */
-void QuestDBStore::write(const FutureTick& tick)
+void QuestDBStore::write(const Tick& tick)
 {
     if (!m_queue.Push(tick))   // 降级 PG
         SPDLOG_WARN("Store queue full, drop tick");
 }
 
 /* -------------------- ILP 部分 -------------------- */
-void QuestDBStore::write_ilp(const FutureTick& tick)
+void QuestDBStore::write_ilp(const Tick& tick)
 {
     if (!qdb_sender) return;
 
@@ -173,7 +173,7 @@ void QuestDBStore::flush_ilp()
 }
 
 /* -------------------- PostgreSQL 写入部分 -------------------- */
-void QuestDBStore::write_pg(const FutureTick& tick)
+void QuestDBStore::write_pg(const Tick& tick)
 {
     pqxx::work w(*pg_conn);
     try {
@@ -200,10 +200,10 @@ void QuestDBStore::write_pg(const FutureTick& tick)
 }
 
 // -------------------------- 实现 --------------------------
-std::vector<FutureTick>
+std::vector<Tick>
 QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns)
 {
-    std::vector<FutureTick> out;
+    std::vector<Tick> out;
     if (!pg_conn || !pg_conn->is_open())
         return out;
 
@@ -211,7 +211,7 @@ QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns
     {
         pqxx::work tx(*pg_conn);
 
-        // 22 个字段一次拉齐，顺序与 FutureTick 成员保持一致
+        // 22 个字段一次拉齐，顺序与 Tick 成员保持一致
         const std::string sql = std::format(
             "SELECT ts, instrument, price, pre_settle_price, pre_close_price, "
             "       pre_oi, open_price, highest_price, lowest_price, "
@@ -233,7 +233,7 @@ QuestDBStore::read(std::string_view instrument, int64_t start_ns, int64_t end_ns
         out.reserve(res.size());     // 提前分配
         for (const auto& row : res)
         {
-            FutureTick t;
+            Tick t;
             t.ts_ns = row[0].as<int64_t>();
             t.instrument = row[1].as<std::string>();
             t.price = row[2].as<double>();

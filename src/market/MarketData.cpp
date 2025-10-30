@@ -35,7 +35,7 @@ struct MarketData::Impl
     // 收到合约信息
     void RecvInstrumentInfo(const CThostFtdcInstrumentField& info);
     // 转换数据结构
-    void Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick);
+    void Transform(const CThostFtdcDepthMarketDataField& d, Tick& tick);
 
     std::unique_ptr<DataStore> m_store;
     std::thread m_th;
@@ -155,7 +155,7 @@ void MarketData::Impl::OnDepth(const CThostFtdcDepthMarketDataField& t)
     }
 
     // 2. 构造 CleanTick
-    FutureTick tick;
+    Tick tick;
     Transform(t, tick);
 
     // 3. 落盘
@@ -174,7 +174,7 @@ void MarketData::Impl::OnDepth(const CThostFtdcDepthMarketDataField& t)
 }
 
 // 数据结构转换
-void MarketData::Impl::Transform(const CThostFtdcDepthMarketDataField& d, FutureTick& tick)
+void MarketData::Impl::Transform(const CThostFtdcDepthMarketDataField& d, Tick& tick)
 {
     tick.ts_ns = ConcatenateTimeNs(d.ActionDay, d.UpdateTime, d.UpdateMillisec);
     tick.instrument = d.InstrumentID;

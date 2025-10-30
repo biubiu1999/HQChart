@@ -66,7 +66,7 @@ public:
 };
 
 
-struct FutureTick
+struct Tick
 {
     std::string instrument;
 

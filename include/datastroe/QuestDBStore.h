@@ -23,13 +23,13 @@ public:
 
     void start() override;
     void stop()  override;
-    void write(const FutureTick& tick) override;
+    void write(const Tick& tick) override;
 
-    std::vector<FutureTick> read(std::string_view instrument, int64_t start_ns, int64_t end_ns) override;
+    std::vector<Tick> read(std::string_view instrument, int64_t start_ns, int64_t end_ns) override;
 
 private:
-    void write_ilp(const FutureTick& tick);
-    void write_pg(const FutureTick& tick);
+    void write_ilp(const Tick& tick);
+    void write_pg(const Tick& tick);
     void flush_ilp();
 
     // 参数
@@ -47,5 +47,5 @@ private:
     // 线程
     std::thread                         m_thread;
     std::atomic<bool>                   m_running;
-    SpscQueue<FutureTick>               m_queue;      // 单生产者单消费者
+    SpscQueue<Tick>               m_queue;      // 单生产者单消费者
 };

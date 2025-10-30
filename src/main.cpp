@@ -30,13 +30,10 @@ int main()
     strategy->SetRiskManager(riskManager);
 
     // 当 OrderManager 收到执行回报时，通知 strategy
-    orderManager->setExecutionCallback([strategy](int orderId, const std::string& status) {
-            if (status == "FILLED") {
-                strategy->OnOrderFilled(orderId);
-            }
-            else {
-                SPDLOG_INFO("Order {} status {}", orderId, status);
-            }
+    orderManager->setExecutionCallback([strategy](int orderId, const std::string& status)
+        {
+            if (status == "FILLED") strategy->OnOrderFilled(orderId);
+            else SPDLOG_INFO("Order {} status {}", orderId, status);
         });
 
     marketData->setStrategy(strategy);

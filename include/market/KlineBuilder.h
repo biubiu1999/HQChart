@@ -14,7 +14,7 @@ public:
     ~KlineBuilder() = default;
 
     // 线程安全：可被任意线程调用
-    void OnTick(const FutureTick& t);
+    void OnTick(const Tick& t);
 
     // 当前正在形成的 bar
     [[nodiscard]] const Bar& current() const noexcept { return cur_; }
